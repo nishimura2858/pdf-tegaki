@@ -1291,6 +1291,10 @@
     flow.style.transformOrigin = (pinch.fx * 100) + '% ' + (pinch.fy * 100) + '%';
     flow.classList.add('pinching'); // 紙を1枚の層にして、拡大縮小を軽く
   }
+  // 100% の近く（±8%）では 100% に吸い付ける。指でつまんで戻すと 96% や 104% で止まり、
+  // 元の大きさにぴったり戻せなかった（2026-12-09 iPadで）
+  var ZOOM_SNAP = 0.08;
+  function snapZoom(z) { return Math.abs(z - 1) < ZOOM_SNAP ? 1 : z; }
   // 指が動くたびではなく、画面の書きかえ1回につき1回だけ動かす（カクつかないように）
   function movePinch() {
     if (!pinch || pinch.raf) return;
@@ -1298,7 +1302,7 @@
       var p = pinch; if (!p) return;
       p.raf = 0;
       var m = tMetrics();
-      var z = Math.min(MAXZOOM, Math.max(p.min, p.z0 * m.d / p.d0));
+      var z = snapZoom(Math.min(MAXZOOM, Math.max(p.min, p.z0 * m.d / p.d0)));
       p.s = z / p.z0; p.cx = m.cx; p.cy = m.cy;
       flow.style.transform = 'translate3d(' + (m.cx - p.cx0) + 'px,' + (m.cy - p.cy0) + 'px,0) scale(' + p.s + ')';
       var pct = Math.round(z * 100);
@@ -1313,7 +1317,7 @@
     if (hooks.twoTap && performance.now() - p.t0 < 280 && Math.abs(p.s - 1) < 0.03 && Math.hypot(p.cx - p.cx0, p.cy - p.cy0) < 12) {
       hooks.twoTap(); return;
     }
-    var nz = Math.round(p.z0 * p.s * 100) / 100;
+    var nz = snapZoom(Math.round(p.z0 * p.s * 100) / 100);
     dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
     if (Math.abs(nz - S.zoom) < 0.01) return;
     S.anchor = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy };
