@@ -13,12 +13,12 @@
   // 権限を drive.file → drive に広げたので、前の権限のトークンは使わない（キー名を変えた）
   var TOKEN_KEY = 'gauth:token:drive', REFRESH_KEY = 'gauth:refresh',
     STATE_KEY = 'gauth:state', AFTER_KEY = 'gauth:after', VERIFIER_KEY = 'gauth:verifier', RETURN_KEY = 'gauth:return';
-  /* 同じサイトにある別のアプリ（dokusho/ の「読書ノート」）も、このファイルでログインする。
+  /* 同じサイトにある別のアプリ（dokusho/ の「読書ノート」、scrap/ の「スクラップブック」）も、このファイルでログインする。
      Googleに登録してある戻り先は手書きノートの場所だけなので、読書ノートから始めたログインは、
-     いったん手書きノートに戻ってくる。そのときは結果に手を付けず、そのまま読書ノートへ渡す（consumeRedirect）
-     - C.REDIRECT_URI: 戻り先を固定するとき（読書ノートが指定する）
-     - C.RETURN_TO: ログインを始めたアプリの場所（読書ノートは 'dokusho/'） */
-  var RETURN_OK = ['dokusho/'];
+     いったん手書きノートに戻ってくる。そのときは結果に手を付けず、そのままログインを始めたアプリへ渡す（consumeRedirect）
+     - C.REDIRECT_URI: 戻り先を固定するとき（読書ノート・スクラップブックが指定する）
+     - C.RETURN_TO: ログインを始めたアプリの場所（読書ノートは 'dokusho/'、スクラップブックは 'scrap/'） */
+  var RETURN_OK = ['dokusho/', 'scrap/'];
   var token = null, expiresAt = 0, refreshP = null, serverP = null, serverOk = null;
 
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }

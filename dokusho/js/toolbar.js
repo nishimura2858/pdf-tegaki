@@ -181,9 +181,10 @@
     if (on) App.setStatus('全画面: 指で1回たたくと道具が出ます');
   }
 
-  // 「その他」のいちばん下に、バージョン番号（読み込んだ app.js の ?v=）を出す
+  // 「その他」のいちばん下に、バージョン番号（読み込んだ app.js の ?v=。スクラップブックのアプリは、そのアプリの番号 DK_APP_VER）を出す
   var vm = /[?&]v=(\d+)/.exec((document.querySelector('script[src*="js/app.js"]') || {}).src || '');
-  $('verText').textContent = '読書ノート バージョン ' + (vm ? vm[1] : '?');
+  $('verText').textContent = (window.DK_APP === 'scrap' ? 'スクラップブック バージョン ' + (window.DK_APP_VER || '?') + '（読書ノート ' + (vm ? vm[1] : '?') + '）'
+    : '読書ノート バージョン ' + (vm ? vm[1] : '?'));
 
   App.on('open', function () { closePops(); });
   App.toolbar = {

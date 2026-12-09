@@ -1,0 +1,7 @@
+/* スクラップブックのアプリだけの見た目（ほかは ../dokusho/css/app.css と共通） */
+/* 写したページの絵には文字がないので、検索は出さない。元の本は読書ノートで開くので、「元の本を開く」も出さない */
+.app-scrap #sideSearch, .app-scrap [data-pm="src"] { display: none !important; }
+/* 右下の出典は、押しても開かない（読書ノートで開く）。押すと、どの本の何ページかをお知らせに出す */
+.app-scrap #srcChip { cursor: default; }
+.app-scrap #home .h-head { margin-bottom: 14px; }
+.app-scrap #home .h-empty { max-width: 640px; }

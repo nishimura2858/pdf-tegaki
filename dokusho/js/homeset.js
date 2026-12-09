@@ -21,7 +21,6 @@
     wall: 'plain',       // 壁: plain | plaster | brick | photo
     bookends: false, plant: false,
     theme: 'auto',       // 外観（アプリ全体）: auto | light | dark
-    start: 'last',       // 最初に出す: shelf | scrap | last
     showUsage: true, showHelp: true
   };
   function clone(v) { return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
@@ -201,7 +200,6 @@
         seg('外観', 'theme', [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']], '読んでいるときの画面も含め、アプリ全体が変わります')
       ], wallUrl ? '<button class="hs-flink" data-act="wallPhoto">壁の写真を選び直す</button>　<button class="hs-flink" data-act="wallClear">写真を消す</button>' : '') +
       sec('ホーム画面') + group([
-        seg('アプリを開いたときに出す', 'start', [['shelf', '本棚'], ['scrap', 'スクラップブック'], ['last', '前回のまま']]),
         toggle('この端末に入っている量を出す', 'showUsage'),
         toggle('「使い方」を出す', 'showHelp')
       ]) +

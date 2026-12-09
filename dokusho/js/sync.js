@@ -8,12 +8,17 @@
    ■ スクラップブック
      - スクラップブックごとのフォルダに、ページの絵（.jpg）と scrap.json（並び・出典・書き込み）を置く
      - 新しく入れたページの絵だけを送るので、通信量は少ない
+     - 読書ノート（ページを入れるだけ）と、スクラップブックのアプリ（scrap/。見る・書く・並べ替える）が、同じ Drive の中身を使う。
+       送る前に Drive 側が変わっていたら、合わせてから送る（mergeRemote）
+       ・読書ノート: Drive の内容をもとに、この端末で新しく入れたページだけを最後に足す（並べ替え・書き込み・名前は Drive のまま）
+       ・スクラップブックのアプリ: この端末の内容をもとに、Drive にだけある（読書ノートで入れた）ページを最後に足す
    仕組みは、手書きノートの drive-sync.js と同じ（中身の指紋 MD5 で、別の端末の変更を見分ける） */
 (function () {
   'use strict';
   var App = window.App, S = App.S;
   var btn = document.getElementById('syncBtn');
   var DELAY = 10000;
+  var SCRAP_APP = window.DK_APP === 'scrap'; // スクラップブックのアプリ（scrap/）で動いているか
   var cur = null;        // 開いている本 { id, name }（スクラップブックのときは null）
   var timer = null, busy = false, again = false, state = '';
 
@@ -173,13 +178,76 @@
     var base = (f.name ? String(f.name).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 40) + ' p' + f.page : 'page');
     return ('00' + (i + 1)).slice(-3) + ' ' + base + '.jpg';
   }
+  /* 送る前に、Drive 側が（ほかのアプリ・端末で）変わっていないか見て、変わっていれば合わせる。
+     合わせたら、この端末の記録も書き直して、合わせたあとの記録を返す（変わっていなければ null）
+     開いている最中なら、いったん閉じてから合わせる（閉じる前の書き込みも入れて合わせ、あとで開き直す） */
+  async function mergeRemote(id, rec, token) {
+    var dr = rec.drive || {};
+    if (!dr.manifest || !dr.md5) return null;
+    var meta = null;
+    try { meta = await DriveX.meta(dr.manifest, token, 'id,md5Checksum,trashed'); }
+    catch (e) { if (e.status === 404) return null; throw e; }
+    if (!meta || meta.trashed || !meta.md5Checksum || meta.md5Checksum === dr.md5) return null;
+    var m = await DriveX.getJson(dr.manifest, token);
+    if (!m || !Array.isArray(m.items)) return null;
+    var at = 0;
+    if (S.hasFile && S.key === id) { App.flushSave(); at = S.page; var openAnn = App.exportData(); App.closeDoc(); }
+    rec = (await Store.getBook(id)) || rec;
+    var v = Scrap.view(rec, at ? openAnn : await Store.getAnn(id));
+    var R = m.items.filter(function (x) { return x && typeof x.id === 'string' && x.w > 0 && x.h > 0; });
+    var mann = m.ann && typeof m.ann === 'object' ? m.ann : {};
+    var items = [], ann = { version: 1, pages: {}, notes: {} };
+    function put(it, src, j) { // src の j ページ目（1から）の書き込み・付箋を、並べた位置へ
+      items.push(it);
+      var n = items.length;
+      if (src.pages && src.pages[j]) ann.pages[n] = src.pages[j];
+      if (src.notes && src.notes[j]) ann.notes[n] = src.notes[j];
+    }
+    var inR = {}; R.forEach(function (x) { inR[x.id] = true; });
+    var inL = {}; v.items.forEach(function (x) { inL[x.id] = true; });
+    var drop = [];
+    if (!SCRAP_APP) {
+      // 読書ノート: Drive の内容 ＋ この端末で新しく入れた（まだ送っていない）ページ
+      R.forEach(function (x, j) { put(x, mann, j + 1); });
+      v.items.forEach(function (x, i) {
+        if (inR[x.id]) return;
+        if (x.file) { drop.push(x); return; } // 送ったことがあるのに Drive にない → 向こうで削除した
+        put(x, v.ann, i + 1);
+      });
+    } else {
+      // スクラップブックのアプリ: この端末の内容 ＋ Drive にだけあるページ（この端末で削除したものは除く）
+      var gone = {}; (rec.trash || []).concat(v.removed.map(function (x) { return x.file; })).forEach(function (f) { if (f) gone[f] = true; });
+      v.items.forEach(function (x, i) { put(x, v.ann, i + 1); });
+      R.forEach(function (x, j) { if (!inL[x.id] && !(x.file && gone[x.file])) put(x, mann, j + 1); });
+    }
+    var name = SCRAP_APP ? rec.name : (m.name || rec.name);
+    for (var k = 0; k < drop.length; k++) { await Store.delPage(drop[k].id); Source.forgetImage(drop[k].id); }
+    // この端末の記録を、合わせたあとの内容に（並べ替え・削除は items に反映し終えた形にする）
+    var trash = SCRAP_APP ? (rec.trash || []).concat(v.removed.map(function (x) { return x.file; }).filter(Boolean)) : (rec.trash || []);
+    for (var r = 0; r < v.removed.length; r++) { await Store.delPage(v.removed[r].id); Source.forgetImage(v.removed[r].id); }
+    await Store.putAnn(id, ann);
+    await Store.patchBook(id, { name: name, items: items, pages: items.length, trash: trash.length ? trash : undefined,
+      editedAt: Math.max(rec.editedAt || 0, +m.editedAt || 0), drive: Object.assign({}, dr, { md5: meta.md5Checksum, name: dr.name }) });
+    return { rec: await Store.getBook(id), ann: ann, at: at };
+  }
   async function pushScrap(id, token) {
     var rec = await Store.getBook(id);
     if (!rec || rec.kind !== 'scrap') return;
     var open = S.hasFile && S.key === id;
     if (open) App.flushSave();
     var ann = open ? App.exportData() : await Store.getAnn(id);
-    var v = Scrap.view(rec, ann), editedAt = rec.editedAt || 0;
+    var v = Scrap.view(rec, ann);
+    var merged = await mergeRemote(id, rec, token);
+    if (merged) {
+      rec = merged.rec; v = Scrap.view(rec, merged.ann);
+      // 開いていたなら、合わせたあとの内容で開き直す（Drive にだけあったページも見えるように）
+      if (merged.at) {
+        Scrap.open(id, Math.min(merged.at, v.items.length || 1)).then(function () {
+          App.setStatus('読書ノートで入れたページを、このスクラップブックの最後に足しました');
+        }, function (e) { console.error(e); });
+      }
+    }
+    var editedAt = rec.editedAt || 0;
     // フォルダ（なければ作る。名前が変わっていたら直す）
     var dr = rec.drive || {}, folder = dr.folder;
     if (!folder) {
@@ -257,6 +325,7 @@
      - Drive側だけが変わったもの → Driveの内容にする
      - この端末でも変えていたもの → この端末の内容を残し、Drive側にだけあるページは最後に足す */
   async function pullScraps(token) {
+    lastPull = Date.now();
     var remote = await DriveX.listScraps(token);
     var gone = ((await Store.getKV('scrap:gone')) || []).map(function (g) { return g.id; });
     var local = {}; (await Store.books()).forEach(function (b) { if (b.kind === 'scrap') local[b.id] = b; });
@@ -282,6 +351,8 @@
         for (var k = 0; k < rec.items.length; k++) if (!keep[rec.items[k].id]) await Store.delPage(rec.items[k].id);
         await Store.putAnn(id, { version: 1, pages: mann.pages || {}, notes: mann.notes || {} });
         await Store.patchBook(id, { name: m.name || rec.name, items: items, pages: items.length, editedAt: +m.editedAt || rec.editedAt, drive: drive });
+      } else if (!SCRAP_APP) {
+        continue; // 読書ノートで入れたばかりのページがある: 送るときに Drive の内容と合わせる（mergeRemote）
       } else {
         rec = await Scrap.normalize(id);
         var have = {}; rec.items.forEach(function (x) { have[x.id] = true; });
@@ -298,9 +369,15 @@
       }
     }
     // Driveから消えていたスクラップブックは、この端末の内容を残して、次に送り直す
+    // （読書ノートでは、スクラップブックのアプリで削除したものなので、この端末からも消す。まだ送っていないページを入れたばかりなら残す）
     for (var id2 in local) {
       var b = local[id2];
       if (seen[id2] || !b.drive) continue;
+      if (!SCRAP_APP && (b.items || []).every(function (y) { return !!y.file; })) {
+        await Store.removeScrap(id2);
+        (b.items || []).forEach(function (y) { Source.forgetImage(y.id); });
+        continue;
+      }
       await Store.patchBook(id2, function (x) {
         return { drive: undefined, dirty: true, items: (x.items || []).map(function (y) { var z = Object.assign({}, y); delete z.file; return z; }) };
       });
@@ -324,6 +401,18 @@
       if (e.status === 401) GAuth.invalidate();
       return false;
     }
+  }
+
+  // しばらく取りこんでいなければ、Drive のスクラップブックを取りこむ（done: 取りこみ終えたら呼ぶ）
+  var lastPull = 0, pulling = null;
+  function pullSoon(ms, done) {
+    if (pulling) { if (done) pulling.then(done, function () {}); return; }
+    if (Date.now() - lastPull < (ms == null ? 60000 : ms) || !GAuth.hasToken()) return;
+    pulling = GAuth.ensure().then(function (token) {
+      if (!token) return;
+      return pullScraps(token);
+    }).then(function () { lastPull = Date.now(); pulling = null; if (done) done(); },
+      function (e) { console.error(e); pulling = null; });
   }
 
   /* ---------- きっかけ ---------- */
@@ -355,5 +444,5 @@
     if (cur) sync(); else pushScraps();
   });
 
-  window.Sync = { sync: sync, scrapChanged: scrapChanged, pushScraps: pushScraps, pullScraps: pullScraps, fetchPages: fetchPages };
+  window.Sync = { sync: sync, scrapChanged: scrapChanged, pushScraps: pushScraps, pullScraps: pullScraps, pullSoon: pullSoon, fetchPages: fetchPages };
 })();

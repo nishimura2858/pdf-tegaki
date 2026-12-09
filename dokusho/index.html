@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=27">
+<link rel="stylesheet" href="css/app.css?v=28">
 </head>
 <body class="home-on">
 <header>
@@ -120,36 +120,23 @@
   </section>
   <section class="h-sec" id="secShelf">
     <div class="h-head">
-      <div class="h-tabs" role="tablist">
-        <button class="h-tab on" id="tabShelf" role="tab" aria-selected="true"><svg class="h-ic shelf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4v16M8.5 4v16M4.5 4h4M4.5 20h4M4.5 8h4"/><path d="M12.5 5.6l3.6-1 3.6 14-3.6 1z"/></svg>本棚</button>
-        <button class="h-tab" id="tabScrap" role="tab" aria-selected="false"><svg class="h-ic scrap" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="6.8" r="2.6"/><circle cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.4L20.5 18M8.7 15.6L20.5 6"/></svg>スクラップブック</button>
-      </div>
+      <h2><svg class="h-ic shelf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4v16M8.5 4v16M4.5 4h4M4.5 20h4M4.5 8h4"/><path d="M12.5 5.6l3.6-1 3.6 14-3.6 1z"/></svg>本棚</h2>
       <span class="h-links" id="linksShelf"><span class="h-sub" id="driveInfo"></span><button class="h-link" id="driveBtn">Googleドライブにログイン</button><button class="h-link" id="addLocal">＋ このiPadのPDFを追加</button></span>
-      <span class="h-links" id="linksScrap" hidden><button class="h-link" id="newScrap">＋ 新しく作る</button></span>
     </div>
-    <div class="h-pager" id="hPager">
-      <div class="h-page" id="pgShelf">
-        <p class="h-empty h-card2" id="shelfEmpty"></p>
-        <div id="shelf"></div>
-        <input id="localFile" type="file" accept="application/pdf" hidden>
-      </div>
-      <div class="h-page" id="pgScrap">
-        <div class="h-grid" id="scrapGrid"></div>
-        <p class="h-empty" id="scrapEmpty">いいなと思ったページを、本をまたいで集めたノートです。本を読んでいるときに、上のはさみのボタンで、そのページを入れられます（例:「音読指導」のスクラップブックに、いろいろな本の音読指導のページを集める）。</p>
-      </div>
-    </div>
+    <p class="h-empty h-card2" id="shelfEmpty"></p>
+    <div id="shelf"></div>
+    <input id="localFile" type="file" accept="application/pdf" hidden>
   </section>
   <p class="h-usage" id="usage"></p>
   <details class="h-help"><summary>使い方</summary><p>
     <b>本を入れる</b>：Googleドライブの「読書ノート」フォルダに、自炊した本のPDFを入れます（MacのFinderから入れられます。フォルダで分けてもかまいません）。「Driveの本を更新」を押すと本棚に並びます。<br>
     <b>本棚</b>：いちばん上の段には、最近読んだ5冊が表紙を見せて並びます（「最近読んでいる本」の文字を押すと、たたむ・広げるができます）。その下の段には、すべての本が背表紙を見せて並びます（背表紙の色は表紙の色から、太さはページ数から決まります。まだ一度も開いていない本は、名前から決めた色になります。本物の背表紙の写真を登録した本は、その写真が、本物と同じ細さで並びます）。背表紙に指を置いて横になぞると、指の上にその本の表紙が出て、次の背表紙へ指が移るたびに、その本の表紙に入れかわります。指を離しても表紙は残るので、その表紙を押すと本が開きます（ほかの所を押すと消えます）。背表紙を長押しすると、本のメニューが出ます（ピン留め・段を移す・本棚からしまう など）。<br>
     <b>本棚の設定</b>：右上の歯車のボタンで、段の分け方（Driveのフォルダごと・自分で作った段・分けない）、段の順番、並び順、「最近読んでいる本」の冊数、背表紙の色や太さ、棚の色、壁（しっくい・レンガ・好きな写真）、本立てや観葉植物、明るい・暗い外観などを変えられます。「段の高さ」の「指で調整する」を押すと、棚板のつまみを指で上下に動かして段の高さを決められます（背表紙の写真も、それに合わせて縦にのびます）。段の名前を押すと、その段をたためます。<br>
-    <b>スクラップブック</b>：上の「スクラップブック」を押すと、スクラップブックが出ます。「本棚」を押すと本棚に戻ります。<br>
     <b>読む</b>：本を押すと、最初の1回だけこのiPadにダウンロードしてから開きます。次からはすぐ開き、電波がなくても読めます。横向きにすると見開きになり、指で左右に払うとめくれます。2本指で拡大、2回たたくと拡大・元に戻す。<br>
     <b>書く</b>：マーカーとペンは、Apple Pencilで書きます（指はめくる・動かすのに使います）。<br>
     <b>付箋</b>：付箋のボタンを押してから、貼りたい場所を軽くたたきます（指でも貼れます）。付箋をたたくとメモを書け、引っぱると動かせます。左上のページ一覧の「付箋」に、貼った付箋が並びます。付箋を指2本でつまんでひねると、縦向き⇔横向きが変わります。付箋を引っぱってページの外側（小口）へはみ出させるか、付箋を開いて「小口に出す」を入れると、紙を1回たたいたときに画面の左右の端にインデックスとして出て、たたくとそのページへ飛べます（今より前のページは左、後ろのページは右に出ます。帯の幅は、付箋を開いた画面で「細い・ふつう・太い」から選べます）。<br>
     <b>全画面</b>：右上の四角いボタンで、道具をすべて隠して本だけにできます。指で1回たたくと、画面の下に道具・色・太さがまとめて出ます。2本指でたたくと、元に戻します（全画面でなくても使えます）。<br>
-    <b>スクラップブック</b>：上のはさみのボタンで、いま開いているページを、選んだスクラップブックに写します（書き込み・付箋も一緒に写ります）。「一部を切り抜く」を選ぶと、ペンを紙に当てて離さずに引っぱり、囲んだ所だけを写せます（白い紙のまん中に、元の大きさで貼られます。スクラップブックの中で、切り抜きを指で長押しすると、そのままつかんで動かせます。大きさは「その他」から変えられます）。スクラップブックの中では、「その他」やページ一覧の「…」で、ページごとに白黒にできます（書き込みの色はそのまま）。写したあとは独立したノートなので、元の本を端末から消しても読めます。<br>
+    <b>スクラップブック</b>：上のはさみのボタンで、いま開いているページを、選んだスクラップブックに写します（書き込み・付箋も一緒に写ります。新しいスクラップブックもここで作れます）。「一部を切り抜く」を選ぶと、ペンを紙に当てて離さずに引っぱり、囲んだ所だけを写せます（白い紙のまん中に、元の大きさで貼られます）。入れたページは、Googleドライブを通して<b>「スクラップブック」のアプリ</b>に届きます。見る・書き込む・並べ替える・白黒にする・PDFにして共有するのは、そちらのアプリで行います。<br>
     書き込み・付箋・スクラップブックは、このiPadと、Googleドライブの「読書ノート」フォルダの中に自動で保存されます。</p></details>
 </div>
 
@@ -267,27 +254,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <!-- Googleの設定とログインは、手書きノート（1つ上のフォルダ）と同じものを使う -->
-<script src="../js/config.js?v=100"></script>
+<script src="../js/config.js?v=101"></script>
 <script>
 // ログインの戻り先は、Googleに登録してある手書きノートの場所。そこから、このアプリへ結果が渡される（../js/google-auth.js）
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'dokusho/';
 </script>
-<script src="js/store.js?v=27"></script>
-<script src="js/source.js?v=27"></script>
-<script src="js/app.js?v=27"></script>
-<script src="js/toolbar.js?v=27"></script>
-<script src="js/pages.js?v=27"></script>
-<script src="../js/google-auth.js?v=100"></script>
-<script src="js/drive.js?v=27"></script>
-<script src="js/notes.js?v=27"></script>
-<script src="js/scrap.js?v=27"></script>
-<script src="js/sync.js?v=27"></script>
-<script src="js/homeset.js?v=27"></script>
-<script src="js/library.js?v=27"></script>
-<script src="js/quick.js?v=27"></script>
-<script src="js/palette.js?v=27"></script>
-<script src="js/slide.js?v=27"></script>
+<script src="js/store.js?v=28"></script>
+<script src="js/source.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
+<script src="js/toolbar.js?v=28"></script>
+<script src="js/pages.js?v=28"></script>
+<script src="../js/google-auth.js?v=101"></script>
+<script src="js/drive.js?v=28"></script>
+<script src="js/notes.js?v=28"></script>
+<script src="js/scrap.js?v=28"></script>
+<script src="js/sync.js?v=28"></script>
+<script src="js/homeset.js?v=28"></script>
+<script src="js/library.js?v=28"></script>
+<script src="js/quick.js?v=28"></script>
+<script src="js/palette.js?v=28"></script>
+<script src="js/slide.js?v=28"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 本を開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

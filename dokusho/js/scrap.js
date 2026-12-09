@@ -1,4 +1,6 @@
 /* スクラップブック: いいなと思ったページを、本をまたいで1冊にまとめる
+   - 読書ノート（dokusho/）では、本のページを入れる（作る）だけ。見る・書く・並べ替える・PDFにするのは、
+     スクラップブックのアプリ（scrap/）で行う。どちらもこのファイルを使う（window.DK_APP === 'scrap' のときがスクラップブックのアプリ）
    - コピー型: 入れた時点のページの絵（JPEG）と、そのページの書き込み・付箋を写して、独立したノートにする
      （あとで元の本に書き足しても、スクラップブックには反映されない。元の本を端末から消しても読める）
    - どの本の何ページから写したかも覚えておき、「元の本を開く」でそのページへ戻れる
@@ -15,6 +17,7 @@
   var PX = 2000;          // 写すページの絵の、長い辺の大きさ
   var curItems = [];      // 開いているスクラップブックのページ（写した順）
   var menu = $('scrapMenu'), sel = [], adding = false;
+  var SCRAP_APP = window.DK_APP === 'scrap';
 
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -91,7 +94,7 @@
     var rec = await normalize(id);
     if (!rec) return false;
     if (!rec.items.length) {
-      App.setStatus('このスクラップブックには、まだページがありません。本を開いて、上のスクラップのボタンから入れてください');
+      App.setStatus('このスクラップブックには、まだページがありません。読書ノートで本を開いて、上のはさみのボタンから入れてください');
       return false;
     }
     // ほかの端末で入れたページの絵が、この端末にまだなければ、Driveから取る
@@ -118,6 +121,7 @@
   }
   async function openSource(n) {
     var f = sourceOf(n); if (!f) return;
+    if (SCRAP_APP) { App.setStatus('このページは「' + f.name + '」の' + f.page + 'ページから入れました（元の本は、読書ノートで開けます）'); return; }
     var b = await Store.getBook(f.book);
     if (!b) { App.setStatus('元の本（「' + f.name + '」' + f.page + 'ページ）は、いまの本棚にありません'); return; }
     Library.open(f.book, f.page);
@@ -127,7 +131,7 @@
   function showSource() {
     var f = sourceOf(S.page);
     chip.hidden = !f;
-    if (f) chip.textContent = '「' + f.name + '」' + f.page + 'ページ ›';
+    if (f) chip.textContent = '「' + f.name + '」' + f.page + 'ページ' + (SCRAP_APP ? '' : ' ›');
   }
   App.on('page', showSource); App.on('open', showSource); App.on('layout', showSource);
   App.on('close', function () { chip.hidden = true; });
@@ -246,7 +250,7 @@
       await Store.patchBook(sid, function (r) {
         return { items: (r.items || []).concat(fresh), pages: dn, dirty: true, editedAt: Date.now(), thumb: r.thumb || thumb || undefined };
       });
-      App.setStatus((cut ? n + 'ページの一部を切り抜いて、' : '') + '「' + rec.name + '」に入れました（' + (pages.length > 1 ? pages.length + 'ページ・' : '') + '全部で' + dn + 'ページ）');
+      App.setStatus((cut ? n + 'ページの一部を切り抜いて、' : '') + '「' + rec.name + '」に入れました（' + (pages.length > 1 ? pages.length + 'ページ・' : '') + '全部で' + dn + 'ページ）。スクラップブックのアプリで見られます');
       touched(sid);
     } catch (e) {
       console.error(e);
@@ -275,6 +279,14 @@
       }
     }
     sel = pages;
+    await paintMenu(mode, seg);
+    App.toolbar.showPop(menu, anchor || $('scrapBtn'));
+    // スクラップブックのアプリで作った・名前を変えたものも出すように、しばらくDriveを見ていなければ取りこんで描き直す
+    if (window.Sync && Sync.pullSoon) Sync.pullSoon(60000, function () {
+      if (menu.classList.contains('open')) paintMenu(mode, seg).catch(function (e) { console.error(e); });
+    });
+  }
+  async function paintMenu(mode, seg) {
     var all = await list();
     menu.innerHTML = '<div class="mhead" id="scrapHead"></div>' + mode + seg +
       '<div class="mnote" id="scrapCutHint">入れる先を選んだら、切り抜きたい所を、ペンで角から角へ引っぱって囲みます</div>' +
@@ -284,7 +296,6 @@
       (all.length ? '<div class="mline"></div>' : '') +
       '<button class="item" data-new="1">＋ 新しいスクラップブックを作って入れる</button>';
     markSel();
-    App.toolbar.showPop(menu, anchor || $('scrapBtn'));
   }
   function cutting() { return canCut && cutMode; }
   function markSel() {

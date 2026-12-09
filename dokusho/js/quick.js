@@ -36,7 +36,7 @@
     $('trayPage').textContent = App.pageText();
     var f = window.Scrap && S.kind === 'scrap' ? Scrap.sourceOf(S.page) : null;
     $('traySrc').hidden = !f;
-    if (f) $('traySrc').textContent = '「' + f.name + '」' + f.page + 'ページ ›';
+    if (f) $('traySrc').textContent = '「' + f.name + '」' + f.page + 'ページ' + (window.DK_APP === 'scrap' ? '' : ' ›');
   }
   function arm(ms) {
     clearTimeout(hideT);

@@ -2,7 +2,7 @@
    - 本は、Googleドライブの「読書ノート」フォルダに入れたPDF。一覧を取ってきて並べる
      押すと、この端末にダウンロードしてから開く（2回目からは、すぐ開く。電波がなくても読める）
    - 「このiPadのPDFを追加」で、ファイルアプリから選んだPDFも本棚に入れられる
-   - スクラップブックも、ここに並ぶ（中身は scrap.js）
+   - スクラップブックは、ここには並べない（見るのはスクラップブックのアプリ scrap/。ページを入れるのは scrap.js）
    - 書き込み（ペン・マーカー・付箋）の、この端末への保存もここで受け持つ（Driveへの保存は sync.js）
    本の記録（Store の books）: { id, kind: 'drive'|'local'|'scrap', name, driveId, folder, size, md5,
      has: この端末に入っているか, pages, last: 最後に読んでいたページ, lastAt, addedAt, thumb: 表紙の小さな絵, cover: 表紙の大きめの絵（背表紙をなぞったときに出す） } */
@@ -69,26 +69,6 @@
     more: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="1.5" class="fill"/><circle cx="12" cy="12" r="1.5" class="fill"/><circle cx="17.5" cy="12" r="1.5" class="fill"/></svg>',
     cloud: '<svg viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1-.5 9z"/><path d="M12 11v5M9.8 13.8L12 16l2.2-2.2"/></svg>'
   };
-  function tile(b) {
-    var scrap = b.kind === 'scrap', dl = loading[b.id];
-    var sub;
-    if (scrap) sub = (b.pages != null ? b.pages : b.items ? b.items.length : 0) + 'ページ';
-    else if (dl) sub = 'ダウンロード中…';
-    else if (!b.has) sub = (b.gone ? 'Driveにありません' : 'まだこの端末にありません') + (b.size ? '・' + mb(b.size) : '');
-    else if (b.pages) sub = (b.last && b.last > 1 ? b.last + ' / ' + b.pages + 'ページ' : b.pages + 'ページ');
-    else sub = mb(b.size);
-    var prog = !scrap && b.has && b.pages > 1 && b.last > 1 ? Math.round((b.last - 1) / (b.pages - 1) * 100) : 0;
-    var cover = b.thumb ? '<img alt="" src="' + esc(b.thumb) + '">' : '<span class="t-ph">' + esc(bare(b.name).slice(0, 28)) + '</span>';
-    return '<div class="tile ' + (scrap ? 'scrap' : 'book') + (!scrap && !b.has ? ' cloud' : '') + (b.id === cur ? ' on' : '') + '" data-book="' + esc(b.id) + '">' +
-      '<button class="t-open" data-open="' + esc(b.id) + '">' +
-      '<span class="t-thumb">' + cover +
-      (!scrap && !b.has && !dl ? '<span class="t-cloud">' + ICON.cloud + '</span>' : '') +
-      (dl ? '<span class="t-dl"><b>' + pct(dl) + '</b></span>' : '') +
-      (prog ? '<span class="t-prog"><i style="width:' + prog + '%"></i></span>' : '') + '</span>' +
-      '<span class="t-name">' + esc(bare(b.name)) + '</span>' +
-      '<span class="t-when">' + esc(sub) + '</span></button>' +
-      '<button class="t-act" data-more="' + esc(b.id) + '" aria-label="メニュー">' + ICON.more + '</button></div>';
-  }
   function pct(dl) { return dl.total ? Math.min(99, Math.floor(dl.got / dl.total * 100)) + '%' : mb(dl.got); }
   function paintProgress(id) {
     var els = home.querySelectorAll('[data-book="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"] .t-dl b');
@@ -250,8 +230,6 @@
     var all = await Store.books();
     if (my !== seq) return; // あとから頼まれた描き直しがあれば、そちらに任せる
     shelfBooks = {}; all.forEach(function (b) { shelfBooks[b.id] = b; });
-    var scraps = all.filter(function (b) { return b.kind === 'scrap'; })
-      .sort(function (a, b) { return (b.lastAt || b.addedAt || 0) - (a.lastAt || a.addedAt || 0); });
     var books = all.filter(function (b) { return b.kind !== 'scrap'; });
     var C = HomeSet.cfg, shown = books.filter(function (b) { return !b.stash; }); // しまった本は並べない
     // 最近読んでいる本（ピン留めした本を先頭に、あとは最近開いた順。冊数は設定から。表紙を見せて、棚の一番上に）
@@ -260,9 +238,6 @@
       .sort(function (a, b) { return b.lastAt - a.lastAt; })).slice(0, Math.max(C.recentCount, pinned.length));
     $('recentGrid').innerHTML = recent.map(faceTile).join('');
     $('secRecent').hidden = !recent.length;
-    // スクラップブック
-    $('scrapGrid').innerHTML = scraps.map(tile).join('');
-    $('scrapEmpty').hidden = !!scraps.length;
     // 2段目から下: 背表紙を見せて並べる（段の分け方・並び順・飾りは設定から）
     var rows = shelfRows(shown, C), sorter = SORTS[C.sort] || byName;
     $('shelf').innerHTML = rows.map(function (r, i) {
@@ -335,7 +310,6 @@
     App.flushSave(); savePos();
     document.body.classList.add('home-on');
     home.hidden = false;
-    goTab(tabIdx, false); // 非表示のあいだに横の位置が戻るので、開いていたほうへ戻す
     render().catch(function (e) { console.error(e); });
     if (window.GAuth && GAuth.hasToken() && Date.now() - lastRefresh > 10 * 60 * 1000) refresh(false);
   }
@@ -785,7 +759,7 @@
   ['pointerup', 'pointercancel'].forEach(function (t) {
     home.addEventListener(t, function (e) { if (br && e.pointerId === br.id) endBrowse(); });
   });
-  // なぞっている間は、iPad が本棚をスクロールしたり、本棚⇄スクラップブックを切りかえたりしないように止める
+  // なぞっている間は、iPad が本棚をスクロールしないように止める
   // （まだ動き始めで、なぞるかスクロールか決まっていないときも、横向きの動きなら止めておく。iPad は最初の動きでスクロールするか決めるため）
   home.addEventListener('touchmove', function (e) {
     if (!br || !e.cancelable) return;
@@ -806,9 +780,6 @@
       case 'homeSet': HomeSet.open(); break;
       case 'driveBtn': refresh(true); break;
       case 'addLocal': $('localFile').click(); break;
-      case 'tabShelf': goTab(0, true); break;
-      case 'tabScrap': goTab(1, true); break;
-      case 'newScrap': Promise.resolve(Scrap.create()).then(render); break;
     }
   });
   $('openBtn').addEventListener('click', show);
@@ -825,38 +796,12 @@
     try { localStorage.setItem('dk:ui:recentFolded', f ? '1' : '0'); } catch (e) {}
   });
 
-  /* ---------- 本棚 ⇄ スクラップブック（上の「本棚」「スクラップブック」を押して切りかえる。横に払っても切りかわらない） ---------- */
-  var pager = $('hPager'), tabIdx = 0, tabLock = 0;
-  (function () { // アプリを開いたときに出すほう（設定: 本棚・スクラップブック・前回のまま）
-    var st = HomeSet.cfg.start, last = 0;
-    try { last = localStorage.getItem('dk:ui:lastTab') === '1' ? 1 : 0; } catch (e) {}
-    tabIdx = st === 'scrap' ? 1 : st === 'shelf' ? 0 : last;
-  })();
-  function paintTab(i) {
-    if (tabIdx !== i) { try { localStorage.setItem('dk:ui:lastTab', String(i)); } catch (e) {} }
-    tabIdx = i;
-    $('tabShelf').classList.toggle('on', i === 0); $('tabScrap').classList.toggle('on', i === 1);
-    $('tabShelf').setAttribute('aria-selected', String(i === 0)); $('tabScrap').setAttribute('aria-selected', String(i === 1));
-    $('linksShelf').hidden = i !== 0; $('linksScrap').hidden = i !== 1;
-  }
-  function goTab(i, smooth) {
-    paintTab(i);
-    tabLock = smooth ? Date.now() + 500 : 0;
-    pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
-  }
-  pager.addEventListener('scroll', function () {
-    if (home.hidden || Date.now() < tabLock) return;
-    var i = Math.round(pager.scrollLeft / (pager.clientWidth || 1));
-    if (i !== tabIdx && (i === 0 || i === 1)) paintTab(i);
-  }, { passive: true });
-
   // 起動時: ログインから戻ってきたときは結果を伝える。新しい版に切りかえて読み直したときは、読んでいた本を開き直す
   (async function () {
     await restoreJournal();
     var r = window.GAuth ? await GAuth.consumeRedirect() : null;
     if (r) GAuth.takeAfter();
     await render().catch(function (e) { console.error(e); });
-    goTab(tabIdx, false);
     if (r && r.error) App.setStatus(message(r.error));
     else if (r) App.setStatus('Googleドライブにログインしました');
     var again = null;
@@ -866,7 +811,7 @@
   })();
 
   window.Library = {
-    goShelf: function () { goTab(0, false); },
+    goShelf: function () {},
     show: show, hide: hide, render: render, open: open, opened: opened, refresh: refresh,
     current: function () { return cur; }, bare: bare, message: message,
     forget: function (id) { if (cur === id) cur = null; }
