@@ -1291,10 +1291,13 @@
     flow.style.transformOrigin = (pinch.fx * 100) + '% ' + (pinch.fy * 100) + '%';
     flow.classList.add('pinching'); // 紙を1枚の層にして、拡大縮小を軽く
   }
-  // 100% の近く（±8%）では 100% に吸い付ける。指でつまんで戻すと 96% や 104% で止まり、
-  // 元の大きさにぴったり戻せなかった（2026-12-09 iPadで）
-  var ZOOM_SNAP = 0.08;
+  // 指を離したとき、100% の近く（±8%）なら 100% に吸い付ける。指でつまんで戻すと 96% や 104% で止まり、
+  // 元の大きさにぴったり戻せなかった（2026-12-09 iPadで）。
+  // つまんでいる最中は吸い付けない（100% の近くで紙が止まって跳ぶので、カクカクして見えた）
+  var ZOOM_SNAP = 0.08, snapT = 0, snapDone = null;
   function snapZoom(z) { return Math.abs(z - 1) < ZOOM_SNAP ? 1 : z; }
+  // 吸い付きの動きの途中で、次の操作が始まった: すぐに終わらせる
+  function finishSnap() { if (!snapDone) return; var f = snapDone; snapDone = null; clearTimeout(snapT); f(); }
   // 指が動くたびではなく、画面の書きかえ1回につき1回だけ動かす（カクつかないように）
   function movePinch() {
     if (!pinch || pinch.raf) return;
@@ -1302,7 +1305,7 @@
       var p = pinch; if (!p) return;
       p.raf = 0;
       var m = tMetrics();
-      var z = snapZoom(Math.min(MAXZOOM, Math.max(p.min, p.z0 * m.d / p.d0)));
+      var z = Math.min(MAXZOOM, Math.max(p.min, p.z0 * m.d / p.d0));
       p.s = z / p.z0; p.cx = m.cx; p.cy = m.cy;
       flow.style.transform = 'translate3d(' + (m.cx - p.cx0) + 'px,' + (m.cy - p.cy0) + 'px,0) scale(' + p.s + ')';
       var pct = Math.round(z * 100);
@@ -1312,16 +1315,27 @@
   function clearPinchStyle() { flow.style.transform = ''; flow.style.transformOrigin = ''; flow.classList.remove('pinching'); }
   function cancelPinch() { if (pinch && pinch.raf) cancelAnimationFrame(pinch.raf); pinch = null; clearPinchStyle(); }
   function endPinch() {
-    var p = pinch; cancelPinch();
+    var p = pinch;
+    if (p.raf) cancelAnimationFrame(p.raf);
+    pinch = null;
     // 2本指で軽くたたいた（すぐ離して、ほとんど動いていない）: 拡大ではなく、元に戻す
     if (hooks.twoTap && performance.now() - p.t0 < 280 && Math.abs(p.s - 1) < 0.03 && Math.hypot(p.cx - p.cx0, p.cy - p.cy0) < 12) {
-      hooks.twoTap(); return;
+      clearPinchStyle(); hooks.twoTap(); return;
     }
-    var nz = snapZoom(Math.round(p.z0 * p.s * 100) / 100);
-    dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
-    if (Math.abs(nz - S.zoom) < 0.01) return;
-    S.anchor = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy };
-    S.zoom = nz; renderPage();
+    var raw = Math.round(p.z0 * p.s * 100) / 100, nz = snapZoom(raw);
+    function apply() {
+      flow.style.transition = ''; clearPinchStyle();
+      dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
+      if (Math.abs(nz - S.zoom) < 0.01) return;
+      S.anchor = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy };
+      S.zoom = nz; renderPage();
+    }
+    if (nz === raw) { apply(); return; }
+    // 100% へ、指を離した位置のまま、なめらかに寄せてから描き直す
+    flashPager(Math.round(nz * 100) + '%');
+    flow.style.transition = 'transform .14s ease-out';
+    flow.style.transform = 'translate3d(' + (p.cx - p.cx0) + 'px,' + (p.cy - p.cy0) + 'px,0) scale(' + (nz / p.z0) + ')';
+    snapDone = apply; snapT = setTimeout(finishSnap, 150);
   }
 
   function pos(e) {
@@ -1836,6 +1850,7 @@
     e.preventDefault();
     var wasFling = !!fl;
     stopFling();
+    finishSnap();
     dropStaleDrawing(e);
     // 指はスクロール・ページめくり（1本で横に払う）・拡大縮小（2本）に使う（書くのはペンだけ）
     if (e.pointerType === 'touch') {
