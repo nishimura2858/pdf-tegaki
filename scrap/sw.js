@@ -10,7 +10,7 @@
    - DK_V: 読書ノートの部品の番号（index.html の ../dokusho/… の ?v=。読書ノートの index.html と同じにする）
    - AUTH_V: 手書きノートと共通の ../js/config.js・../js/google-auth.js の番号
    キャッシュの名前は「scrapbook-」で始める（読書ノートの sw.js は「dokusho-」で始まるものを片づけるので、それと重ねない） */
-var V = '2', DK_V = '28', AUTH_V = '101';
+var V = '3', DK_V = '28', AUTH_V = '101';
 var CACHE = 'scrapbook-v' + V + '-' + DK_V + '-' + AUTH_V;
 var D = '../dokusho/';
 var CORE = [
