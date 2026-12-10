@@ -213,6 +213,18 @@
     if (d.fmore) { folderMenu(t, d.fmore); return; }
   });
 
+  /* ---------- 「最近開いたPDF」を畳む（この端末に覚えておく） ---------- */
+  function setFolded(on) {
+    $('recentSec').classList.toggle('folded', on);
+    $('recentFold').setAttribute('aria-expanded', on ? 'false' : 'true');
+  }
+  try { setFolded(localStorage.getItem('tegaki:recentFolded') === '1'); } catch (e) {}
+  $('recentFold').addEventListener('click', function () {
+    var on = !$('recentSec').classList.contains('folded');
+    setFolded(on);
+    try { localStorage.setItem('tegaki:recentFolded', on ? '1' : '0'); } catch (e) {}
+  });
+
   /* ---------- フォルダの中の画面へ移る／戻る ---------- */
   var topScroll = 0;
   function enterFolder(id) {
