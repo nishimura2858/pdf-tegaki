@@ -73,9 +73,9 @@
       '<span class="t-name">' + esc(bare(x.name)) + '</span>' +
       (kind === 'recent' ? '<span class="t-when">' + when(x.at) + '</span>' : '') + '</button>' + btns + '</div>';
   }
-  function folderTile(fd, n) {
+  function folderTile(fd) {
     return '<div class="tile folder">' +
-      '<button class="t-open" data-folder="' + fd.id + '"><span class="t-thumb">' + ICON.folder + '<b>' + n + '</b></span>' +
+      '<button class="t-open" data-folder="' + fd.id + '"><span class="t-thumb">' + ICON.folder + '</span>' +
       '<span class="t-name">' + esc(fd.name) + '</span></button>' +
       '<button class="t-act" data-fmore="' + fd.id + '" aria-label="フォルダのメニュー">' + ICON.more + '</button></div>';
   }
@@ -95,7 +95,7 @@
     $('folderName').textContent = fd ? fd.name : '';
     var html = '';
     if (!fd) f.folders.forEach(function (x) {
-      html += folderTile(x, f.items.filter(function (i) { return i.folder === x.id; }).length);
+      html += folderTile(x);
     });
     f.items.filter(function (x) { return (x.folder || null) === (cur || null); })
       .forEach(function (x) { html += pdfTile(x, th, 'fav', true, x.id === now); });
@@ -202,7 +202,7 @@
       P().openStored(k[0] === 'fav' ? 'fav:' + k[1] : 'recent:' + k[1], k[1]).then(function (ok) { if (!ok) render(); });
       return;
     }
-    if (d.folder) { enterFolder(d.folder); return; }
+    if (d.folder) { enterFolder(d.folder, t.querySelector('.t-thumb') || t); return; }
     if (d.star) { toggleFav(d.star).then(render); return; }
     if (d.del) {
       var tile = t.closest('.tile'); if (tile) tile.remove();
@@ -227,16 +227,32 @@
 
   /* ---------- フォルダの中の画面へ移る／戻る ---------- */
   var topScroll = 0;
-  function enterFolder(id) {
+  // 画面の中身を、(x, y) の点からふわっと広げて出す（x, y がなければ、まん中から少しだけ）
+  function fluff(kind, x, y) {
+    Array.prototype.forEach.call(home.children, function (el) {
+      if (!el.offsetParent) return; // 隠れている欄はとばす
+      var r = el.getBoundingClientRect();
+      el.style.transformOrigin = x == null ? '50% 0' : (x - r.left) + 'px ' + (y - r.top) + 'px';
+      el.classList.remove('fluff-in', 'fluff-back');
+      void el.offsetWidth; // 続けて押したときも、最初から動かす
+      el.classList.add(kind);
+    });
+  }
+  home.addEventListener('animationend', function (e) {
+    e.target.classList.remove('fluff-in', 'fluff-back');
+  });
+  function enterFolder(id, from) {
     topScroll = home.scrollTop;
+    var r = from && from.getBoundingClientRect();
     cur = id;
     home.classList.add('in-folder'); $('favGrid').innerHTML = ''; $('favEmpty').hidden = true; // 前の中身をちらっと見せない
     home.scrollTop = 0;
+    fluff('fluff-in', r ? r.left + r.width / 2 : null, r ? r.top + r.height / 2 : null);
     render();
   }
   function leaveFolder() {
     cur = null;
-    render().then(function () { home.scrollTop = topScroll; });
+    render().then(function () { home.scrollTop = topScroll; fluff('fluff-back'); });
   }
 
   /* ---------- フォルダの中で、ファイルアプリから選んだPDFをそのフォルダに入れる ---------- */
