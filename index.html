@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=83">
+<link rel="stylesheet" href="css/app.css?v=84">
 </head>
 <body class="home-on">
 <header>
@@ -93,21 +93,28 @@
 <!-- ホーム画面: アプリを開くと最初に出る。PDFを選ぶ -->
 <div id="home">
   <div class="h-top">
-    <h1>手書きノート</h1>
+    <h1 id="homeTitle">手書きノート</h1>
+    <div class="h-folder" id="folderHead"><button id="favUp" aria-label="お気に入りに戻る">‹ お気に入り</button><h1 id="folderName"></h1><button class="t-act h-fmore" id="folderMore" aria-label="フォルダのメニュー"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="1.5" class="fill"/><circle cx="12" cy="12" r="1.5" class="fill"/><circle cx="17.5" cy="12" r="1.5" class="fill"/></svg></button></div>
     <button class="h-close" id="homeClose" hidden>書く画面に戻る</button>
   </div>
-  <section class="h-sec">
+  <section class="h-sec" id="folderAddSec">
+    <div class="h-open">
+      <button class="h-card" id="folderPick"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M12 10.5v6M9 13.5h6"/></svg><span><b>ファイルアプリから追加</b><small>選んだPDFをこのフォルダに入れます（いくつでも選べます）</small></span></button>
+    </div>
+    <input id="fileToFolder" type="file" accept="application/pdf" multiple hidden>
+  </section>
+  <section class="h-sec" id="homeOpenSec">
     <div class="h-open">
       <button class="h-card" id="homePick"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg><span><b>ファイルアプリから開く</b><small>このiPad・iCloud Drive・Googleドライブなど</small></span></button>
       <button class="h-card" id="homeBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M12 11.5v6M9 14.5h6"/></svg><span><b>白紙のノート</b><small>PDFなしで書き始める</small></span></button>
     </div>
   </section>
-  <section class="h-sec">
-    <div class="h-head"><h2 id="favTitle"><svg class="h-ic fav" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>お気に入り</h2><div class="h-crumb" id="favCrumb"></div><button class="h-link" id="newFolder">＋ フォルダを作る</button></div>
+  <section class="h-sec" id="favSec">
+    <div class="h-head" id="favHead"><h2 id="favTitle"><svg class="h-ic fav" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>お気に入り</h2><button class="h-link" id="newFolder">＋ フォルダを作る</button></div>
     <div class="h-grid" id="favGrid"></div>
     <p class="h-empty" id="favEmpty"></p>
   </section>
-  <section class="h-sec">
+  <section class="h-sec" id="recentSec">
     <div class="h-head"><h2><svg class="h-ic recent" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>最近開いたPDF</h2></div>
     <div class="h-grid" id="recentGrid"></div>
     <p class="h-empty" id="recentEmpty" hidden>まだありません。「ファイルアプリから開く」でPDFを選んでください</p>
@@ -228,24 +235,24 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=83"></script>
-<script src="js/app.js?v=83"></script>
-<script src="js/shapes.js?v=83"></script>
-<script src="js/toolbar.js?v=83"></script>
-<script src="js/lasso.js?v=83"></script>
-<script src="js/pages.js?v=83"></script>
-<script src="js/google-auth.js?v=83"></script>
-<script src="js/drive.js?v=83"></script>
-<script src="js/drive-sync.js?v=83"></script>
+<script src="js/config.js?v=84"></script>
+<script src="js/app.js?v=84"></script>
+<script src="js/shapes.js?v=84"></script>
+<script src="js/toolbar.js?v=84"></script>
+<script src="js/lasso.js?v=84"></script>
+<script src="js/pages.js?v=84"></script>
+<script src="js/google-auth.js?v=84"></script>
+<script src="js/drive.js?v=84"></script>
+<script src="js/drive-sync.js?v=84"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=83"></script>
-<script src="js/carry.js?v=83"></script>
-<script src="js/pdf-open.js?v=83"></script>
-<script src="js/inbox.js?v=83"></script>
-<script src="js/pdf-write.js?v=83"></script>
-<script src="js/share.js?v=83"></script>
-<script src="js/palette.js?v=83"></script>
-<script src="js/slide.js?v=83"></script>
+<script src="js/home.js?v=84"></script>
+<script src="js/carry.js?v=84"></script>
+<script src="js/pdf-open.js?v=84"></script>
+<script src="js/inbox.js?v=84"></script>
+<script src="js/pdf-write.js?v=84"></script>
+<script src="js/share.js?v=84"></script>
+<script src="js/palette.js?v=84"></script>
+<script src="js/slide.js?v=84"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

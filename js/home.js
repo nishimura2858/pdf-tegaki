@@ -2,6 +2,8 @@
    - ファイルアプリから開く／白紙のノート
    - お気に入り: ☆を付けたPDFと、アプリの中に作ったフォルダ（フォルダは1段だけ）
    - 最近開いたPDF
+   フォルダを押すと「フォルダの中の画面」に移る（ほかの欄は隠す）。そこでは、ファイルアプリから選んだPDFを
+   開かずにそのままフォルダに入れられる（お気に入りとして控えを取る）
    お気に入りは、この端末（IndexedDB）に PDF の中身ごと取っておく（最近の一覧から押し出されても消えない）
      'favIndex' = { folders: [{ id, name }], items: [{ id, name, at, folder }] }, 'fav:<id>' = { name, data }
    PDFの読み書きは pdf-open.js（PdfOpen）に任せる。このファイルは pdf-open.js より先に読み込む */
@@ -88,9 +90,9 @@
     if (my !== seq) return; // あとから頼まれた描き直しがあれば、そちらに任せる（古い中身で上書きしない）
     if (cur && !f.folders.some(function (x) { return x.id === cur; })) cur = null;
     var fd = cur && f.folders.filter(function (x) { return x.id === cur; })[0];
-    // お気に入り
-    $('favCrumb').innerHTML = fd ? '<button id="favUp">お気に入り</button><span>›</span><b>' + esc(fd.name) + '</b>' : '';
-    $('favTitle').hidden = !!fd;
+    // お気に入り（フォルダの中にいるときは、フォルダの中の画面）
+    home.classList.toggle('in-folder', !!fd);
+    $('folderName').textContent = fd ? fd.name : '';
     var html = '';
     if (!fd) f.folders.forEach(function (x) {
       html += folderTile(x, f.items.filter(function (i) { return i.folder === x.id; }).length);
@@ -99,7 +101,7 @@
       .forEach(function (x) { html += pdfTile(x, th, 'fav', true, x.id === now); });
     $('favGrid').innerHTML = html;
     $('favEmpty').hidden = !!html;
-    $('favEmpty').textContent = fd ? 'このフォルダは空です。お気に入りのPDFを長押ししてここへドラッグするか、「…」から入れられます' :
+    $('favEmpty').textContent = fd ? 'このフォルダは空です。上の「ファイルアプリから追加」でPDFを入れるか、お気に入りのPDFの「…」から移せます' :
       '最近開いたPDFの☆を押すと、ここに入ります';
     // 最近
     var favs = {}; f.items.forEach(function (x) { favs[x.id] = 1; });
@@ -188,7 +190,9 @@
     if (t.id === 'homePick') { $('file').click(); return; } // タップのその場で開く（待つとiPadが開かせてくれない）
     if (t.id === 'homeBlank') { App.blank(); return; }
     if (t.id === 'homeClose') { hide(); return; }
-    if (t.id === 'favUp') { cur = null; render(); return; }
+    if (t.id === 'favUp') { leaveFolder(); return; }
+    if (t.id === 'folderMore') { if (cur) folderMenu(t, cur); return; }
+    if (t.id === 'folderPick') { $('fileToFolder').click(); return; } // タップのその場で開く
     if (t.id === 'newFolder') {
       favIndex().then(function (f) { if (newFolder(f)) return saveFav(f).then(render); });
       return;
@@ -198,7 +202,7 @@
       P().openStored(k[0] === 'fav' ? 'fav:' + k[1] : 'recent:' + k[1], k[1]).then(function (ok) { if (!ok) render(); });
       return;
     }
-    if (d.folder) { cur = d.folder; render(); return; }
+    if (d.folder) { enterFolder(d.folder); return; }
     if (d.star) { toggleFav(d.star).then(render); return; }
     if (d.del) {
       var tile = t.closest('.tile'); if (tile) tile.remove();
@@ -209,9 +213,75 @@
     if (d.fmore) { folderMenu(t, d.fmore); return; }
   });
 
+  /* ---------- フォルダの中の画面へ移る／戻る ---------- */
+  var topScroll = 0;
+  function enterFolder(id) {
+    topScroll = home.scrollTop;
+    cur = id;
+    home.classList.add('in-folder'); $('favGrid').innerHTML = ''; $('favEmpty').hidden = true; // 前の中身をちらっと見せない
+    home.scrollTop = 0;
+    render();
+  }
+  function leaveFolder() {
+    cur = null;
+    render().then(function () { home.scrollTop = topScroll; });
+  }
+
+  /* ---------- フォルダの中で、ファイルアプリから選んだPDFをそのフォルダに入れる ---------- */
+  async function sha256(buf) {
+    var h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+    return Array.prototype.map.call(h, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  // 1ページ目の小さな絵（開いたときに、手書き入りの絵に置きかわる）
+  async function makeThumb(buf) {
+    var doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+    try {
+      var pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1 });
+      vp = pg.getViewport({ scale: 240 / vp.width });
+      var c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      var url = c.toDataURL('image/jpeg', 0.75);
+      c.width = c.height = 0;
+      return url;
+    } finally { doc.destroy(); }
+  }
+  $('fileToFolder').addEventListener('change', async function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
+    var folder = cur;
+    if (!files.length || !folder) return;
+    App.setStatus('フォルダに入れています…');
+    var added = 0, moved = 0, failed = 0;
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var file = files[i], buf = await file.arrayBuffer(), id = await sha256(buf);
+        var f = await favIndex(), it = f.items.filter(function (x) { return x.id === id; })[0];
+        if (it) { if (it.folder !== folder) { it.folder = folder; moved++; } await saveFav(f); continue; }
+        var th = null;
+        try { th = await makeThumb(buf); } catch (err) { console.error(err); }
+        await P().idb('readwrite', function (st) {
+          st.put({ name: file.name, data: buf }, 'fav:' + id);
+          if (th) st.put(th, 'thumb:' + id);
+        });
+        f = await favIndex();
+        f.items.unshift({ id: id, name: file.name, at: Date.now(), folder: folder });
+        await saveFav(f);
+        added++;
+      } catch (err) { console.error(err); failed++; }
+      if (cur === folder) render().catch(function () {});
+    }
+    var msg = [];
+    if (added) msg.push(added + '個のPDFを入れました');
+    if (moved) msg.push(moved + '個はほかの場所から移しました');
+    if (failed) msg.push(failed + '個は読み込めませんでした');
+    App.setStatus(msg.join('・') || 'もうこのフォルダに入っています');
+    render().catch(function () {});
+  });
+
   /* ---------- お気に入りのPDFを、長押ししてフォルダへドラッグ ---------- */
   // 長押し（0.35秒）で持ち上げる。ふつうに指を動かしたときは、これまでどおり画面のスクロール
-  // 落とせる場所: フォルダのタイル、フォルダの中では上の「お気に入り」（フォルダの外へ出す）
+  // 落とせる場所: フォルダのタイル、フォルダの中では上の「‹ お気に入り」（フォルダの外へ出す）
   var drag = null, eatClick = false;
   function dropTarget(x, y) {
     var el = document.elementFromPoint(x, y);
@@ -220,9 +290,9 @@
   }
   function setHot(el) {
     if (drag.hot === el) return;
-    if (drag.hot) drag.hot.closest('.tile, .h-crumb').classList.remove('drop-hot');
+    if (drag.hot) drag.hot.closest('.tile, #favUp').classList.remove('drop-hot');
     drag.hot = el;
-    if (el) el.closest('.tile, .h-crumb').classList.add('drop-hot');
+    if (el) el.closest('.tile, #favUp').classList.add('drop-hot');
   }
   function endDrag(e, ok) {
     if (!drag) return;
@@ -233,7 +303,7 @@
     if (d.ghost) d.ghost.remove();
     d.tile.classList.remove('dragging');
     home.classList.remove('drag-on');
-    var hot = d.hot; if (hot) hot.closest('.tile, .h-crumb').classList.remove('drop-hot');
+    var hot = d.hot; if (hot) hot.closest('.tile, #favUp').classList.remove('drop-hot');
     if (!ok || !hot) return;
     var to = hot.id === 'favUp' ? null : hot.dataset.folder;
     favIndex().then(function (f) {

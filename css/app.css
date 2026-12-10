@@ -593,11 +593,16 @@ header { position: relative; z-index: 10; background: var(--bg); }
 .h-sec { max-width: 1100px; margin: 0 auto 26px; }
 .h-head { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 8px; }
 .h-head h2 { font-size: 18px; font-weight: 700; margin: 0; }
-.h-crumb { display: flex; align-items: center; gap: 8px; font-size: 18px; min-width: 0; }
-.h-crumb:empty { display: none; }
-.h-crumb button { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; padding: 6px 0; cursor: pointer; }
-.h-crumb span { color: var(--muted); }
-.h-crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* フォルダの中の画面: 上は「‹ お気に入り」とフォルダの名前。ほかの欄は隠して、そのフォルダのPDFだけ並べる */
+.h-folder { display: none; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+.h-folder #favUp { flex: none; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 17px; font-weight: 700; padding: 8px 8px 8px 0; cursor: pointer; touch-action: manipulation; border-radius: 8px; }
+.h-folder h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.h-folder .h-fmore { position: static; flex: none; }
+#folderAddSec { display: none; }
+#home.in-folder #homeTitle, #home.in-folder #homeOpenSec, #home.in-folder #recentSec,
+#home.in-folder #favHead, #home.in-folder .h-help { display: none; }
+#home.in-folder .h-folder { display: flex; }
+#home.in-folder #folderAddSec { display: block; }
 .h-link { margin-left: auto; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 4px; cursor: pointer; }
 .h-empty { color: var(--muted); font-size: 13.5px; margin: 4px 2px 0; }
 .h-open { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
@@ -724,6 +729,6 @@ header { position: relative; z-index: 10; background: var(--bg); }
 .drag-ghost { position: fixed; z-index: 40; pointer-events: none; transform: scale(1.06) rotate(-2deg); opacity: .92; filter: drop-shadow(0 10px 18px rgba(52,44,34,.3)); }
 .drag-ghost .t-act { display: none; }
 .tile.folder.drop-hot .t-thumb { box-shadow: 0 0 0 3px #7d95d8; transform: scale(1.06); transition: transform .12s; }
-.h-crumb.drop-hot #favUp { background: #7d95d8; color: #fff; border-radius: 8px; }
+#favUp.drop-hot { background: #7d95d8; color: #fff; padding-left: 8px; }
 /* 本のボタンは長押しを使うので、iPadの長押しメニュー・文字選択を出さない */
 #bookBtn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
