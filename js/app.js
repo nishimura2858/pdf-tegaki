@@ -800,12 +800,7 @@
     var iw = Math.floor(cssW * dprInk), ih = Math.floor(cssH * dprInk);
     [ink, lc, tmp].forEach(function (c) { if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; } });
     [pdfC, ink, lc].forEach(function (c) { c.style.width = cssW + 'px'; c.style.height = cssH + 'px'; });
-    if (S.anchor) {
-      var an = S.anchor; S.anchor = null;
-      var rc = flow.getBoundingClientRect();
-      stage.scrollLeft += rc.left + an.fx * rc.width - an.cx;
-      stage.scrollTop += rc.top + an.fy * rc.height - an.cy;
-    }
+    if (S.anchor) { var an = S.anchor; S.anchor = null; landAt(an); }
     drawInk();
     emit('resize');
     return { cssW: cssW, dprPdf: dprPdf };
@@ -1274,6 +1269,8 @@
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
   }
   function startPinch() {
+    if (landing) { landing = false; clearPinchStyle(); } // 前のピンチの描き直しを待っている
+    flow.style.transition = '';
     var m = tMetrics(), rc = flow.getBoundingClientRect();
     pinch = { d0: m.d, cx0: m.cx, cy0: m.cy, cx: m.cx, cy: m.cy, z0: S.zoom, s: 1, min: minZoom(), pct: 0, raf: 0,
       fx: (m.cx - rc.left) / rc.width, fy: (m.cy - rc.top) / rc.height };
@@ -1296,13 +1293,36 @@
   }
   function clearPinchStyle() { flow.style.transform = ''; flow.style.transformOrigin = ''; flow.classList.remove('pinching'); }
   function cancelPinch() { if (pinch && pinch.raf) cancelAnimationFrame(pinch.raf); pinch = null; clearPinchStyle(); }
+  /* 指を離したとき: 描き直しが済むまで、ピンチの見た目（拡大した絵）をそのまま残しておき、
+     新しい大きさで置いたら、指の下にあった所が指の位置に来るようにスクロールする。
+     端より先へは行けないので、届かない分は、なめらかに端まで寄せる（ぱっと飛ばない） */
   function endPinch() {
-    var p = pinch; cancelPinch();
+    var p = pinch; if (p.raf) cancelAnimationFrame(p.raf); pinch = null;
     var nz = Math.round(p.z0 * p.s * 100) / 100;
     dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
-    if (Math.abs(nz - S.zoom) < 0.01) return;
-    S.anchor = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy };
+    var an = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy, glide: true };
+    if (Math.abs(nz - S.zoom) < 0.01) { landAt(an); return; } // 大きさは同じ: 2本指で動かした分だけ
+    S.anchor = an; landing = true;
     S.zoom = nz; renderPage();
+  }
+  var landing = false;
+  function landAt(an) {
+    landing = false;
+    var rc = flow.getBoundingClientRect(), g0x = rc.left + an.fx * rc.width, g0y = rc.top + an.fy * rc.height; // いま見えている位置
+    clearPinchStyle();
+    rc = flow.getBoundingClientRect();
+    stage.scrollLeft += rc.left + an.fx * rc.width - an.cx;
+    stage.scrollTop += rc.top + an.fy * rc.height - an.cy;
+    if (!an.glide) return;
+    rc = flow.getBoundingClientRect();
+    var dx = g0x - (rc.left + an.fx * rc.width), dy = g0y - (rc.top + an.fy * rc.height);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    flow.style.transition = 'none';
+    flow.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    void flow.offsetWidth;
+    flow.style.transition = 'transform .26s cubic-bezier(.25,.8,.3,1)';
+    flow.style.transform = '';
+    settle();
   }
 
   function pos(e) {
@@ -1678,7 +1698,7 @@
       var before = stage.scrollTop;
       stage.scrollTop += want;
       var rest = want - (stage.scrollTop - before); // 端まで来て、スクロールしきれなかった分
-      if ((rest > 0.5 && pan.atB) || (rest < -0.5 && pan.atT)) pan.pull += rest;
+      // 端より先へは動かさない（引っぱってページを移るのはやめた: 紙が上下にずれたまま戻らないことがあった。2026-12-15）
     }
     if (pan.pull || pan.ready !== undefined) pan.ready = showPull(pan.pull);
     checkVert();
@@ -1687,7 +1707,7 @@
   var fl = null;
   // 勢いの強さ（「その他」で選ぶ。この端末に覚える）: 0 なし / 1 弱め / 2 ふつう / 3 強め
   // tau: 減速の速さ（大きいほど長く流れる）、gain: 離したときの速さにかける数
-  var FLING = [null, { tau: 200, gain: 0.8 }, { tau: 325, gain: 1 }, { tau: 480, gain: 1.15 }], flingLv = 2;
+  var FLING = [null, { tau: 280, gain: 0.9 }, { tau: 520, gain: 1.1 }, { tau: 750, gain: 1.25 }], flingLv = 2;
   try { var fv = localStorage.getItem('ui:fling'); if (fv !== null && FLING.hasOwnProperty(+fv)) flingLv = +fv; } catch (e) {}
   function setFling(v) {
     flingLv = Math.max(0, Math.min(3, v | 0));
@@ -1697,12 +1717,12 @@
   function stopFling() { if (fl) { cancelAnimationFrame(fl.raf); fl = null; } }
   function fling(p) {
     stopFling();
-    var h = (p.vh || []).filter(function (x) { return performance.now() - x[0] < 100; });
+    var h = (p.vh || []).filter(function (x) { return performance.now() - x[0] < 120; });
     if (h.length < 2) return;
     var a = h[0], b = h[h.length - 1], dt = Math.max(8, b[0] - a[0]);
     var vx = -(b[1] - a[1]) / dt, vy = -(b[2] - a[2]) / dt; // 1ミリ秒あたり（正: 下・右へスクロール）
     var cfgF = FLING[flingLv];
-    if (!cfgF || (Math.abs(vy) < 0.25 && Math.abs(vx) < 0.25)) return;
+    if (!cfgF || (Math.abs(vy) < 0.12 && Math.abs(vx) < 0.12)) return;
     vx *= cfgF.gain; vy *= cfgF.gain;
     var last = performance.now(), f = fl = { vx: vx, vy: vy, y: stage.scrollTop, x: stage.scrollLeft, tau: cfgF.tau };
     f.sy = stage.scrollTop; f.sx = stage.scrollLeft;
@@ -1725,7 +1745,7 @@
       checkVert();
       f.y += stage.scrollTop - b;
       f.sy = stage.scrollTop; f.sx = stage.scrollLeft;
-      if (Math.abs(f.vy) < 0.015 && Math.abs(f.vx) < 0.015) { fl = null; return; }
+      if (Math.abs(f.vy) < 0.01 && Math.abs(f.vx) < 0.01) { fl = null; return; }
       f.raf = requestAnimationFrame(step);
     });
   }
