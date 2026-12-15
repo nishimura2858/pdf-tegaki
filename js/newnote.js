@@ -55,8 +55,9 @@
     var my = ++tok, at = path[path.length - 1];
     pathEl.textContent = at ? at.name : '場所';
     $('nnBack').style.visibility = path.length ? '' : 'hidden';
-    makeBtn.disabled = !at;
-    makeBtn.textContent = at ? '「' + at.name + '」に作る' : 'フォルダを選んでください';
+    var here = at && at.id !== 'shared'; // 「共有アイテム」そのものには作れない（中のフォルダを選ぶ）
+    makeBtn.disabled = !here;
+    makeBtn.textContent = here ? '「' + at.name + '」に作る' : 'フォルダを選んでください';
     list.innerHTML = '<p class="nn-note">読み込み中…</p>';
     try {
       var t = await token(), html = '';
@@ -65,6 +66,7 @@
         if (my !== tok) return;
         html += row('data-go="root" data-name="マイドライブ"', DRIVE, 'マイドライブ', true);
         drives.forEach(function (d) { html += row('data-go="' + esc(d.id) + '" data-name="' + esc(d.name) + '"', DRIVE, d.name, true); });
+        html += row('data-go="shared" data-name="共有アイテム"', DRIVE, '共有アイテム', true);
         var rec = read('nn:recent', []);
         if (rec.length) {
           html += '<p class="nn-sub">最近ノートを作ったフォルダ</p>';
@@ -129,7 +131,7 @@
   }
   function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   makeBtn.addEventListener('click', async function () {
-    var at = path[path.length - 1]; if (!at || busy) return;
+    var at = path[path.length - 1]; if (!at || at.id === 'shared' || busy) return;
     var inp = $('nnName'), base = String(inp && inp.value || '').replace(/\.pdf$/i, '').replace(/[\\/]/g, '-').trim() || today();
     busy = true; makeBtn.disabled = true; msg.textContent = 'ノートを作っています…';
     var my = tok;

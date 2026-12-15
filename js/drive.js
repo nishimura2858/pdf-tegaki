@@ -220,21 +220,33 @@
 
   /* ---------- 新しいノート（newnote.js）で使うもの ---------- */
   // フォルダの中のフォルダ（名前の順）。parentId は 'root'（マイドライブ）か、フォルダ・共有ドライブのID
+  // フォルダの中のフォルダ。ショートカット（共有されたフォルダを「マイドライブに追加」したものなど）も、行き先のフォルダとして出す
+  // parentId が 'shared' のときは「共有アイテム」（自分に共有されたフォルダ）
   async function listFolders(parentId, token) {
     var out = [], pageToken = '';
+    var kinds = "(mimeType='" + FOLDER_MIME + "' or mimeType='application/vnd.google-apps.shortcut')";
+    var where = parentId === 'shared' ? 'sharedWithMe' : "'" + q(parentId) + "' in parents";
     do {
       var p = new URLSearchParams({
-        q: "'" + q(parentId) + "' in parents and mimeType='" + FOLDER_MIME + "' and trashed=false",
-        fields: 'nextPageToken,files(id,name,appProperties)', pageSize: '200', orderBy: 'name',
+        q: where + ' and ' + kinds + ' and trashed=false',
+        fields: 'nextPageToken,files(id,name,mimeType,appProperties,shortcutDetails)', pageSize: '500',
         supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'
       });
       if (pageToken) p.set('pageToken', pageToken);
       var d = await call(API + '?' + p.toString(), token);
       out = out.concat(d.files || []);
       pageToken = d.nextPageToken || '';
-    } while (pageToken && out.length < 1000);
-    // このアプリの手書きデータのフォルダは出さない
-    return out.filter(function (f) { return !(f.appProperties && f.appProperties.pdfTegaki === 'folder'); });
+    } while (pageToken && out.length < 3000);
+    var seen = {};
+    return out.map(function (f) {
+      if (f.mimeType === FOLDER_MIME) return f;
+      var s = f.shortcutDetails;
+      return s && s.targetMimeType === FOLDER_MIME ? { id: s.targetId, name: f.name } : null;
+    }).filter(function (f) {
+      // このアプリの手書きデータのフォルダは出さない
+      if (!f || (f.appProperties && f.appProperties.pdfTegaki === 'folder') || seen[f.id]) return false;
+      return (seen[f.id] = true);
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ja', { numeric: true }); });
   }
   // 共有ドライブ（なければ空）
   function listSharedDrives(token) {
