@@ -1,6 +1,6 @@
 /* テンプレ（新しいノートのひな形）
    - 基本のテンプレ: 白紙・方眼・罫線・ドット・コーネル（縦・横）。線はPDFの中に線として描く
-   - 自分のテンプレ: ファイルアプリから選んだPDF。この端末（IndexedDB）に入れておく
+   - 自分のテンプレ: ファイルアプリから選んだPDF。この端末（IndexedDB）と、Googleドライブ「PDF手書きデータ/テンプレ」に置く
        'tpl:list' = [{ id, name, pages, w, h, thumb, at }] ／ 'tpl:data:<id>' = PDFの中身
    - 新しいノートで使うテンプレ（前回使ったもの）は localStorage「nn:tpl」= { id: 'b:lined' | 'u:<id>', land }
    - 選ぶ画面は、新しいノートの画面からも、ホームの設定からも開く（設定からは、消したり足したりする） */
@@ -76,37 +76,108 @@
       .then(function (l) { users = Array.isArray(l) ? l : []; return users; }, function () { users = users || []; return users; });
   }
   function saveUsers() { return idb('readwrite', function (st) { st.put(users, 'tpl:list'); }); }
+  // PDFの中身から、テンプレを1つこの端末に入れる（extra: Driveの fileId など）
+  async function addBuffer(buf, name, extra) {
+    var doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+    var page = await doc.getPage(1), vp0 = page.getViewport({ scale: 1 });
+    var s = 240 / Math.max(vp0.width, vp0.height), vp = page.getViewport({ scale: s * 2 });
+    var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    var id = (extra && extra.id) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var meta = { id: id, name: name, pages: doc.numPages, w: vp0.width, h: vp0.height,
+      thumb: c.toDataURL('image/jpeg', 0.8), at: Date.now(), fileId: (extra && extra.fileId) || null };
+    doc.destroy();
+    await idb('readwrite', function (st) { st.put(buf, 'tpl:data:' + id); });
+    await loadUsers();
+    users.push(meta); await saveUsers();
+    return meta;
+  }
   async function addFiles(files) {
     var added = 0, bad = 0;
     for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      try {
-        var buf = await f.arrayBuffer();
-        var doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
-        var page = await doc.getPage(1), vp0 = page.getViewport({ scale: 1 });
-        var s = 240 / Math.max(vp0.width, vp0.height), vp = page.getViewport({ scale: s * 2 });
-        var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-        var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-        await page.render({ canvasContext: ctx, viewport: vp }).promise;
-        var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        var meta = { id: id, name: f.name.replace(/\.pdf$/i, ''), pages: doc.numPages, w: vp0.width, h: vp0.height,
-          thumb: c.toDataURL('image/jpeg', 0.8), at: Date.now() };
-        doc.destroy();
-        await idb('readwrite', function (st) { st.put(buf, 'tpl:data:' + id); });
-        await loadUsers();
-        users.push(meta); await saveUsers();
-        added++;
-      } catch (e) { console.error(e); bad++; }
+      try { await addBuffer(await files[i].arrayBuffer(), files[i].name.replace(/\.pdf$/i, '')); added++; }
+      catch (e) { console.error(e); bad++; }
     }
+    if (added) sync();
     return { added: added, bad: bad };
   }
   async function removeUser(id) {
     await loadUsers();
+    var gone = users.filter(function (t) { return t.id === id; })[0];
     users = users.filter(function (t) { return t.id !== id; });
     await saveUsers();
     await idb('readwrite', function (st) { st.delete('tpl:data:' + id); });
     var cur = read('nn:tpl', null);
     if (cur && cur.id === 'u:' + id) write('nn:tpl', { id: 'b:lined', land: false });
+    // Driveからも消す（ごみ箱へ）。つながらないときは覚えておいて、あとで消す
+    if (gone && gone.fileId) { write('tpl:gone', read('tpl:gone', []).concat([gone.fileId])); sync(); }
+  }
+
+  /* ---------- Googleドライブと合わせる ----------
+     Driveの「PDF手書きデータ/テンプレ」に、自分のテンプレのPDFを置く（どの端末でも同じテンプレが出るように）
+     - この端末にだけあるもの → Driveに送る
+     - Driveにだけあるもの → この端末に取ってくる（ほかの端末で入れたもの）
+     - 前はDriveにあったのに、今はないもの → ほかの端末で消したので、この端末からも消す
+     - この端末で消したもの（tpl:gone）→ Driveでもごみ箱へ */
+  var syncing = null;
+  function sync() {
+    if (syncing) return syncing.then(function () { return run(); }); // 終わったら、もう一度だけ
+    return run();
+    function run() {
+      if (syncing) return syncing;
+      syncing = doSync().catch(function (e) { console.error(e); }).then(function (changed) {
+        syncing = null;
+        if (changed) { render0(); emit(); }
+      });
+      return syncing;
+    }
+  }
+  async function doSync() {
+    if (!window.GAuth || !window.Drive || !navigator.onLine || !GAuth.hasToken()) return false;
+    var t = await GAuth.ensure(); if (!t) return false;
+    await loadUsers();
+    var changed = false;
+    var gone = read('tpl:gone', []);
+    for (var g = 0; g < gone.length; g++) {
+      try { await Drive.trashFile(gone[g], t); } catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (gone.length) write('tpl:gone', []);
+    var remote = await Drive.listTemplates(t), byFile = {}, byTpl = {};
+    remote.forEach(function (f) { byFile[f.id] = f; if (f.appProperties && f.appProperties.tplId) byTpl[f.appProperties.tplId] = f; });
+    // この端末のもの
+    var keep = [];
+    for (var i = 0; i < users.length; i++) {
+      var u = users[i], r = (u.fileId && byFile[u.fileId]) || byTpl[u.id];
+      if (r) {
+        var nm = String(r.name || '').replace(/\.pdf$/i, '');
+        if (nm && nm !== u.name) { u.name = nm; changed = true; } // Driveで名前を変えたら、それに合わせる
+        u.fileId = r.id; keep.push(u);
+      } else if (u.fileId) { // ほかの端末で消した
+        await idb('readwrite', function (st) { st.delete('tpl:data:' + u.id); });
+        changed = true;
+      } else { // まだ送っていない
+        var data = await idb('readonly', function (st) { return st.get('tpl:data:' + u.id); });
+        if (data) {
+          var res = await Drive.uploadTemplate(u.name + '.pdf', u.id, data, t);
+          u.fileId = res.id; changed = true;
+        }
+        keep.push(u);
+      }
+    }
+    var had = {}; keep.forEach(function (u) { had[u.fileId] = 1; had['t:' + u.id] = 1; });
+    users = keep; await saveUsers();
+    // Driveにだけあるもの（ほかの端末で入れた）
+    for (var j = 0; j < remote.length; j++) {
+      var f = remote[j], tid = f.appProperties && f.appProperties.tplId;
+      if (had[f.id] || (tid && had['t:' + tid])) continue;
+      try {
+        var buf = await Drive.downloadFile(f.id, t);
+        await addBuffer(buf, String(f.name || 'テンプレ').replace(/\.pdf$/i, ''), { id: tid || null, fileId: f.id });
+        changed = true;
+      } catch (e) { console.error(e); }
+    }
+    return changed;
   }
 
   /* ---------- いま選んでいるテンプレ ---------- */
@@ -170,8 +241,8 @@
       return card(sel, info(sel), t.thumb, cur.id === sel.id);
     }).join('');
     html += '<div class="tp-card"><button class="tp-add" id="tpAdd"><span class="tp-img"><i>＋</i></span><b>PDFから追加</b><small>ファイルアプリから</small></button></div></div>';
-    if (!userList().length) html += '<p class="tp-note">授業プリントの枠や、学習計画の表など、よく使うPDFを入れておくと、新しいノートを作るときに選べます。入れたPDFはこのiPadに取っておきます。</p>';
-    else if (mode === 'manage') html += '<p class="tp-note">押すと、次に新しいノートを作るときのテンプレになります。自分のテンプレは × で消せます（このiPadからだけ消えます）。</p>';
+    if (!userList().length) html += '<p class="tp-note">授業プリントの枠や、学習計画の表など、よく使うPDFを入れておくと、新しいノートを作るときに選べます。入れたPDFは、Googleドライブの「PDF手書きデータ」の中の「テンプレ」にも取っておきます。</p>';
+    else if (mode === 'manage') html += '<p class="tp-note">押すと、次に新しいノートを作るときのテンプレになります。自分のテンプレは × で消せます（Googleドライブからも消えます）。</p>';
     body.innerHTML = html;
   }
   function open(m) {
@@ -181,8 +252,10 @@
     box.classList.add('open');
     render();
     loadUsers().then(render);
+    sync();
   }
   function close() { box.classList.remove('open'); }
+  function render0() { if (box.classList.contains('open')) render(); }
   box.addEventListener('click', async function (e) {
     if (e.target === box) { close(); return; }
     var b = e.target.closest('button'); if (!b) return;
@@ -212,6 +285,7 @@
   });
 
   loadUsers().then(emit);
+  setTimeout(sync, 4000); // 起動してしばらくしてから、Driveと合わせる
 
   window.Tpl = {
     open: open, close: close, current: current, info: info, makePdf: makePdf, onChange: onChange,

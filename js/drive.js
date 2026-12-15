@@ -261,6 +261,49 @@
     });
     return call(API + '?' + p.toString(), token).then(function (d) { return (d.files || []).map(function (f) { return f.name; }); });
   }
+  /* ---------- 自分のテンプレ（「PDF手書きデータ/テンプレ」に置く。目印は appProperties の tegakiTpl=1 と tplId） ---------- */
+  async function ensureTplFolder(token) {
+    var query = "mimeType='" + FOLDER_MIME + "' and appProperties has { key='pdfTegaki' and value='tplFolder' } and trashed=false";
+    var found = await list(query, 'id', token);
+    if (found.length) return found[0].id;
+    var parent = await ensureFolder(token);
+    var f = await call(API + '?fields=id', token, {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ name: 'テンプレ', mimeType: FOLDER_MIME, parents: [parent], appProperties: { pdfTegaki: 'tplFolder' } })
+    });
+    return f.id;
+  }
+  async function listTemplates(token) {
+    var out = [], pageToken = '';
+    do {
+      var p = new URLSearchParams({
+        q: "appProperties has { key='tegakiTpl' and value='1' } and trashed=false",
+        fields: 'nextPageToken,files(id,name,appProperties,modifiedTime)', spaces: 'drive', pageSize: '200'
+      });
+      if (pageToken) p.set('pageToken', pageToken);
+      var d = await call(API + '?' + p.toString(), token);
+      out = out.concat(d.files || []);
+      pageToken = d.nextPageToken || '';
+    } while (pageToken && out.length < 1000);
+    return out;
+  }
+  async function uploadTemplate(name, tplId, bytes, token) {
+    var folder = await ensureTplFolder(token);
+    var b = 'pdftegaki' + Math.random().toString(16).slice(2);
+    var meta = { name: name, mimeType: 'application/pdf', parents: [folder], appProperties: { tegakiTpl: '1', tplId: tplId } };
+    var body = new Blob([
+      '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n' +
+      '--' + b + '\r\nContent-Type: application/pdf\r\n\r\n', bytes, '\r\n--' + b + '--']);
+    return call(UPLOAD + '?uploadType=multipart&fields=id,name', token, {
+      method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: body
+    });
+  }
+  function trashFile(id, token) {
+    return call(API + '/' + encodeURIComponent(id) + '?fields=id&supportsAllDrives=true', token, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ trashed: true })
+    });
+  }
+
   // フォルダの中に新しいフォルダを作る
   function createFolder(parentId, name, token) {
     return call(API + '?fields=id,name&supportsAllDrives=true', token, {
@@ -282,6 +325,7 @@
 
   window.Drive = {
     listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf, createFolder: createFolder,
+    listTemplates: listTemplates, uploadTemplate: uploadTemplate, trashFile: trashFile,
     listNewPdfs: listNewPdfs,
     downloadFile: downloadFile, ensureFolder: ensureFolder, findStrokes: findStrokes, findStrokesByName: findStrokesByName,
     getJson: getJson, createStrokes: createStrokes, updateStrokes: updateStrokes,
