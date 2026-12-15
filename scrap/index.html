@@ -14,10 +14,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="../dokusho/css/app.css?v=28">
-<link rel="stylesheet" href="css/scrap.css?v=3">
+<link rel="stylesheet" href="../dokusho/css/app.css?v=30">
+<link rel="stylesheet" href="css/scrap.css?v=4">
 <script>
-window.DK_APP = 'scrap'; window.DK_APP_VER = '3'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
+window.DK_APP = 'scrap'; window.DK_APP_VER = '4'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
 // 外観（明るい・暗い）は、読書ノートの設定があれば合わせる（同じ端末の保存場所を使うパソコンなど）。なければ端末に合わせる
 try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.theme === 'light' || hc.theme === 'dark') document.documentElement.setAttribute('data-theme', hc.theme); } catch (e) {}
 </script>
@@ -134,7 +134,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
     <b>書く</b>：マーカーとペンは、Apple Pencilで書きます（指はめくる・動かすのに使います）。付箋も貼れます。<br>
     <b>整える</b>：左上のページ一覧で、ページを長押しして動かすと並べ替え、「…」から削除・白黒にできます。切り抜きは、指で長押しするとつかんで動かせます。大きさは「その他」から変えられます。<br>
     <b>PDFにして共有</b>：「その他」か、一覧の「…」から、書き込みと出典つきのPDFにできます。<br>
-    書き込みと並べ替えは、このiPadと、Googleドライブの「読書ノート」フォルダの中に自動で保存されます。</p></details>
+    書き込みと並べ替えは、このiPadと、Googleドライブの「書籍スキャンPDF」フォルダの中に自動で保存されます。</p></details>
 </div>
 
 <!-- ポップアップ（ボタンの下にふわっと出る） -->
@@ -257,20 +257,20 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'scrap/';
 </script>
-<script src="../dokusho/js/store.js?v=28"></script>
-<script src="../dokusho/js/source.js?v=28"></script>
-<script src="../dokusho/js/app.js?v=28"></script>
-<script src="../dokusho/js/toolbar.js?v=28"></script>
-<script src="../dokusho/js/pages.js?v=28"></script>
+<script src="../dokusho/js/store.js?v=30"></script>
+<script src="../dokusho/js/source.js?v=30"></script>
+<script src="../dokusho/js/app.js?v=30"></script>
+<script src="../dokusho/js/toolbar.js?v=30"></script>
+<script src="../dokusho/js/pages.js?v=30"></script>
 <script src="../js/google-auth.js?v=101"></script>
-<script src="../dokusho/js/drive.js?v=28"></script>
-<script src="../dokusho/js/notes.js?v=28"></script>
-<script src="../dokusho/js/scrap.js?v=28"></script>
-<script src="../dokusho/js/sync.js?v=28"></script>
-<script src="js/home.js?v=3"></script>
-<script src="../dokusho/js/quick.js?v=28"></script>
-<script src="../dokusho/js/palette.js?v=28"></script>
-<script src="../dokusho/js/slide.js?v=28"></script>
+<script src="../dokusho/js/drive.js?v=30"></script>
+<script src="../dokusho/js/notes.js?v=30"></script>
+<script src="../dokusho/js/scrap.js?v=30"></script>
+<script src="../dokusho/js/sync.js?v=30"></script>
+<script src="js/home.js?v=4"></script>
+<script src="../dokusho/js/quick.js?v=30"></script>
+<script src="../dokusho/js/palette.js?v=30"></script>
+<script src="../dokusho/js/slide.js?v=30"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

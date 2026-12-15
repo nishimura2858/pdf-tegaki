@@ -209,7 +209,7 @@
     } },
     group: { title: '段の分け方', render: function () {
       return '<div class="hs-gap"></div>' + group([
-        choice('Driveのフォルダごと', 'group', 'folder', 'Googleドライブの「読書ノート」の中のフォルダが、そのまま段になります'),
+        choice('Driveのフォルダごと', 'group', 'folder', 'Googleドライブの「書籍スキャンPDF」の中のフォルダが、そのまま段になります'),
         choice('自分で作った段', 'group', 'custom', '「英語教育」「雑誌」のように段を作り、本を好きな段へ入れます'),
         choice('分けない', 'group', 'none', 'すべての本を1つの棚に並べます')
       ]) + (cfg.group === 'custom' ? '<div class="hs-gap"></div>' + group([nav('段を作る・名前・順番', cfg.shelves.length + '段', 'rows')]) : '');

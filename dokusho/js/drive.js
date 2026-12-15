@@ -10,7 +10,7 @@
   var API = 'https://www.googleapis.com/drive/v3/files';
   var UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   var FOLDER = 'application/vnd.google-apps.folder', SHORTCUT = 'application/vnd.google-apps.shortcut', PDF = 'application/pdf';
-  var NAMES = { root: '読書ノート', data: '_アプリのデータ', ann: '書き込み', scraps: 'スクラップブック' };
+  var NAMES = { root: '書籍スキャンPDF', data: '_アプリのデータ', ann: '書き込み', scraps: 'スクラップブック' };
 
   function httpError(r) { var e = new Error('http_' + r.status); e.status = r.status; return e; }
   function call(url, token, opt) {
@@ -70,7 +70,7 @@
   }
 
   /* ---------- 本の一覧 ----------
-     「読書ノート」フォルダの中のPDFを、下のフォルダまでたどって集める（アプリのデータのフォルダは除く）
+     「書籍スキャンPDF」フォルダの中のPDFを、下のフォルダまでたどって集める（アプリのデータのフォルダは除く）
      ショートカット（別の場所にあるPDFやフォルダへの近道）も読む */
   async function listBooks(token) {
     var f = await folders(token);
