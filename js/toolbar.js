@@ -171,6 +171,7 @@
         App.setStatus(App.scrubOn() ? '紙の下にめくるバーを出しました' : '紙の下のめくるバーを消しました');
         break;
       case 'blankBtn': closePops(); App.blank(); break;
+      case 'moveBtn': closePops(); NewNote.openMove(); break;
       case 'jsonBtn': closePops(); App.openJson(); break;
       case 'delPageBtn': closePops(); App.deletePage(); break;
       case 'imageBtn':

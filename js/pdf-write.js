@@ -351,5 +351,17 @@
     if (cur && GAuth.hasToken()) flush(cur, true);
   });
 
-  window.PdfWrite = { flush: function (force) { return flush(cur, force); }, bake: bake, loadLib: loadLib, current: function () { return cur; } };
+  /* 開いているPDFの、Googleドライブのファイル（名前・置き場所を変えるときに使う）。なければ null */
+  async function driveFile(token) {
+    var c = cur; if (!c) return null;
+    var m = readMeta(c.base);
+    var t = await findTarget(c, m, [m.md5, c.fileMd5, c.origMd5].filter(function (x) { return !!x; }), token);
+    if (t && c === cur) { m = readMeta(c.base); m.fileId = t.id; writeMeta(c.base, m); } // 次からは名前でなく、このファイルを使う
+    return t;
+  }
+  // 名前を変えたあと（Driveで名前を探すときに、新しい名前で探すように）
+  function renamed(name) { if (cur) cur.name = name; }
+
+  window.PdfWrite = { flush: function (force) { return flush(cur, force); }, bake: bake, loadLib: loadLib, current: function () { return cur; },
+    driveFile: driveFile, renamed: renamed };
 })();

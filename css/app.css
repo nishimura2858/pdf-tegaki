@@ -843,3 +843,6 @@ header { position: relative; z-index: 10; background: var(--bg); }
 .h-gear { width: 42px; height: 42px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
 .h-gear:active { background: var(--sel); }
 .h-gear svg { width: 26px; height: 26px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+/* ノートの名前・置き場所を変える（新しいノートと同じ画面） */
+.nn-where { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.nn-where[hidden], .nn-tpl[hidden] { display: none; }

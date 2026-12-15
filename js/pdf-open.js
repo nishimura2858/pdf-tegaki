@@ -260,6 +260,7 @@
     var opened = (r || again) ? await reopenLast(!r) : false;
     if (!opened) Home.render().catch(function () {});
     if (after === 'newNote' && r && !r.error && window.NewNote) { Home.show(); NewNote.open(); return; } // 新しいノートを作る途中でログインした
+    if (after === 'moveNote' && r && !r.error && window.NewNote && opened) { setTimeout(NewNote.openMove, 300); return; } // 名前・置き場所を変える途中でログインした
     if (r && r.error) App.setStatus(message(r.error));
     else if (r && opened && !needLogin) App.setStatus('ログインしました');
   })();
@@ -273,7 +274,30 @@
     return sha;
   }
 
+  /* 開いているPDFの名前を変えたとき: 最近開いたPDF・お気に入り・最後に開いたPDF の名前も変える */
+  function renameStored(id, name, old) {
+    if (!id) return Promise.resolve();
+    return idb('readwrite', function (st) {
+      var g = st.get('recentIndex');
+      g.onsuccess = function () {
+        if (Array.isArray(g.result)) st.put(g.result.map(function (x) { if (x.id === id) x.name = name; return x; }), 'recentIndex');
+      };
+      var r = st.get('recent:' + id);
+      r.onsuccess = function () { if (r.result) { r.result.name = name; st.put(r.result, 'recent:' + id); } };
+      var fi = st.get('favIndex');
+      fi.onsuccess = function () {
+        var f = fi.result; if (!f || !Array.isArray(f.items)) return;
+        f.items.forEach(function (x) { if (x.id === id) x.name = name; }); st.put(f, 'favIndex');
+      };
+      var fv = st.get('fav:' + id);
+      fv.onsuccess = function () { if (fv.result) { fv.result.name = name; st.put(fv.result, 'fav:' + id); } };
+      var l = st.get('last');
+      l.onsuccess = function () { if (l.result && l.result.name === old) { l.result.name = name; st.put(l.result, 'last'); } };
+    });
+  }
+
   window.PdfOpen = {
+    renameStored: renameStored,
     openBuffer: openBuffer,
     reopenLast: reopenLast, message: message, idb: idb, recentIndex: recentIndex, thumbs: thumbs,
     openStored: openStored, removeRecent: removeRecent, current: function () { return curRecent; }, md5: md5, getOrigLocal: getOrigLocal,

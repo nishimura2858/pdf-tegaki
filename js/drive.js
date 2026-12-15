@@ -304,6 +304,14 @@
     });
   }
 
+  // ファイルの名前を変える・別のフォルダへ移す（from: 今の親、to: 移す先。移さないときは null）
+  function moveFile(id, name, from, to, token) {
+    var p = new URLSearchParams({ fields: 'id,name,parents', supportsAllDrives: 'true' });
+    if (to && from && to !== from) { p.set('addParents', to); p.set('removeParents', from); }
+    return call(API + '/' + encodeURIComponent(id) + '?' + p.toString(), token, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ name: name })
+    });
+  }
   // フォルダの中に新しいフォルダを作る
   function createFolder(parentId, name, token) {
     return call(API + '?fields=id,name&supportsAllDrives=true', token, {
@@ -324,7 +332,7 @@
   }
 
   window.Drive = {
-    listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf, createFolder: createFolder,
+    listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf, createFolder: createFolder, moveFile: moveFile,
     listTemplates: listTemplates, uploadTemplate: uploadTemplate, trashFile: trashFile,
     listNewPdfs: listNewPdfs,
     downloadFile: downloadFile, ensureFolder: ensureFolder, findStrokes: findStrokes, findStrokesByName: findStrokesByName,
