@@ -352,6 +352,29 @@
   function pcClear() { if (pcv) { vpCtx(pc, pcv); pcv = null; } }
   // 拡大中のきめ細かい層
   function hiKey() { return S.key + ':' + S.page + ':' + Math.round(S.cssW) + 'x' + Math.round(S.cssH); }
+  function hiPk() { return S.key + ':' + S.page + ':' + entry().src; }
+  /* 拡大・縮小した直後: きめ細かい層を捨てずに、新しい大きさに引き伸ばして置き直す（粗い絵にぱっと戻らないように）。
+     手書きは軽いので、すぐに新しい大きさの細かさで描き直す（拡大した直後もガビガビにならない）。
+     PDFは引き伸ばした絵のまま出しておき、あとで描き直す */
+  function hiCarry(old) {
+    var v = visBox(0.15);
+    if (v && v.cw * v.ch > 10e6) v = visBox(0);
+    if (!v) { hiHide(); return; }
+    v.key = hiKey(); v.pk = hiPk(); v.stale = true;
+    var off = blankCanvas(v.cw, v.ch), x = off.getContext('2d'), k = pdfC.width / v.W;
+    x.drawImage(pdfC, v.ox * k, v.oy * k, v.cw * k, v.ch * k, 0, 0, v.cw, v.ch);
+    if (old && !hp.hidden && hp.width) {
+      var r = v.W / old.W; // 前の大きさ → 今の大きさ
+      x.drawImage(hp, old.ox * r - v.ox, old.oy * r - v.oy, old.cw * r, old.ch * r);
+    }
+    hiTok++;
+    placeVp(hp, v); placeVp(hi, v);
+    var px = hp.getContext('2d'); px.setTransform(1, 0, 0, 1, 0, 0); px.drawImage(off, 0, 0);
+    off.width = off.height = 0;
+    hv = v; hiInk();
+    hp.hidden = hi.hidden = false;
+    hiSoon(320); // 寄せる動き（0.26秒）が済んでから、見えている所をきれいに描き直す
+  }
   function hiHide() { hiTok++; hv = null; hp.hidden = hi.hidden = true; }
   function hiSoon(ms) { clearTimeout(hiTimer); if (hiNeed) hiTimer = setTimeout(hiRender, ms == null ? 180 : ms); }
   function hiInk() {
@@ -363,10 +386,10 @@
     if (!hiNeed || !S.hasFile || pinch || turning || drawing) { if (hiNeed && drawing) hiSoon(400); return; }
     var now = visBox(0); if (!now) return;
     var key = hiKey();
-    if (hv && hv.key === key && now.x0 >= hv.x0 - 1 && now.y0 >= hv.y0 - 1 && now.x1 <= hv.x1 + 1 && now.y1 <= hv.y1 + 1) return; // もう描いてある
+    if (hv && !hv.stale && hv.key === key && now.x0 >= hv.x0 - 1 && now.y0 >= hv.y0 - 1 && now.x1 <= hv.x1 + 1 && now.y1 <= hv.y1 + 1) return; // もう描いてある
     var v = visBox(0.15);
     if (v.cw * v.ch > 10e6) v = now;
-    v.key = key;
+    v.key = key; v.pk = hiPk();
     var tok = ++hiTok, n = S.page, info = await pageInfo(n);
     if (tok !== hiTok || n !== S.page) return;
     var off = blankCanvas(v.cw, v.ch), x = off.getContext('2d');
@@ -776,7 +799,11 @@
     var dprInk = Math.max(0.12, Math.min(dw, Math.sqrt(6e6 / area)));
     S.cssW = cssW; S.cssH = cssH;
     hiNeed = Math.min(dprPdf, dprInk) < DPR * 0.95;
-    if (!hiNeed || (hv && hv.key !== hiKey())) hiHide();
+    var hiOld = null;
+    if (hv && hv.key !== hiKey()) {
+      hiOld = hv.pk === hiPk() ? hv : null; // 同じページの大きさが変わっただけなら、引き伸ばして使う
+      if (hiOld) { hiTok++; hv = null; } else hiHide();
+    } else if (!hiNeed) hiHide();
     wrap.style.width = cssW + 'px'; wrap.style.height = cssH + 'px';
     if (S.swap) { var sw = S.swap; S.swap = null; sw(); } // めくり終わったあとの置きかえ（同じ瞬間に）
     updateStill();
@@ -800,7 +827,10 @@
     var iw = Math.floor(cssW * dprInk), ih = Math.floor(cssH * dprInk);
     [ink, lc, tmp].forEach(function (c) { if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; } });
     [pdfC, ink, lc].forEach(function (c) { c.style.width = cssW + 'px'; c.style.height = cssH + 'px'; });
-    if (S.anchor) { var an = S.anchor; S.anchor = null; landAt(an); }
+    var an = S.anchor, gl = null; S.anchor = null;
+    if (an) gl = landScroll(an);
+    if (!changed && (hiOld || (hiNeed && !hv))) hiCarry(hiOld);
+    if (gl) glide(gl);
     drawInk();
     emit('resize');
     return { cssW: cssW, dprPdf: dprPdf };
@@ -835,6 +865,7 @@
       drawPaper(pctx, pdfC.width, pdfC.height, entry());
     }
     dbg('ページ描き直し ' + Math.round(performance.now() - t0) + 'ms（倍率' + Math.round(S.zoom * 100) + '%）');
+    if (!hiNeed) hiHide(); // 縮小して要らなくなった層は、紙全体がきれいに描けてから外す
     hiSoon(0);
     updateUI();
     if (!rapid) prefetch();
@@ -1301,21 +1332,26 @@
     var nz = Math.round(p.z0 * p.s * 100) / 100;
     dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
     var an = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy, glide: true };
-    if (Math.abs(nz - S.zoom) < 0.01) { landAt(an); return; } // 大きさは同じ: 2本指で動かした分だけ
+    if (Math.abs(nz - S.zoom) < 0.01) { glide(landScroll(an)); hiSoon(320); return; } // 大きさは同じ: 2本指で動かした分だけ
     S.anchor = an; landing = true;
     S.zoom = nz; renderPage();
   }
   var landing = false;
-  function landAt(an) {
+  // 指の下にあった所を指の位置へスクロールする。届かなかった分（寄せる量）を返す
+  function landScroll(an) {
     landing = false;
     var rc = flow.getBoundingClientRect(), g0x = rc.left + an.fx * rc.width, g0y = rc.top + an.fy * rc.height; // いま見えている位置
     clearPinchStyle();
     rc = flow.getBoundingClientRect();
     stage.scrollLeft += rc.left + an.fx * rc.width - an.cx;
     stage.scrollTop += rc.top + an.fy * rc.height - an.cy;
-    if (!an.glide) return;
+    if (!an.glide) return null;
     rc = flow.getBoundingClientRect();
-    var dx = g0x - (rc.left + an.fx * rc.width), dy = g0y - (rc.top + an.fy * rc.height);
+    return { dx: g0x - (rc.left + an.fx * rc.width), dy: g0y - (rc.top + an.fy * rc.height) };
+  }
+  function glide(g) {
+    if (!g) return;
+    var dx = g.dx, dy = g.dy;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     flow.style.transition = 'none';
     flow.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
