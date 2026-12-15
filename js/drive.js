@@ -261,6 +261,13 @@
     });
     return call(API + '?' + p.toString(), token).then(function (d) { return (d.files || []).map(function (f) { return f.name; }); });
   }
+  // フォルダの中に新しいフォルダを作る
+  function createFolder(parentId, name, token) {
+    return call(API + '?fields=id,name&supportsAllDrives=true', token, {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ name: name, mimeType: FOLDER_MIME, parents: [parentId] })
+    });
+  }
   // フォルダに新しいPDFを作る
   function createPdf(parentId, name, bytes, token) {
     var b = 'pdftegaki' + Math.random().toString(16).slice(2);
@@ -274,7 +281,7 @@
   }
 
   window.Drive = {
-    listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf,
+    listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf, createFolder: createFolder,
     listNewPdfs: listNewPdfs,
     downloadFile: downloadFile, ensureFolder: ensureFolder, findStrokes: findStrokes, findStrokesByName: findStrokesByName,
     getJson: getJson, createStrokes: createStrokes, updateStrokes: updateStrokes,

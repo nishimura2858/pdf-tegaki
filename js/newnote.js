@@ -1,16 +1,16 @@
-/* 新しいノート: Googleドライブの好きなフォルダに、真っさらなPDF（白紙・方眼・罫線、縦・横）を作って開く
+/* 新しいノート: Googleドライブの好きなフォルダに、テンプレ（templates.js）から新しいPDFを作って開く
    - ホームの「新しいノート」から。フォルダはアプリの中の一覧でたどって選ぶ（Google Pickerは使わない）
    - 作ったPDFは、ファイルアプリから開いたPDFと同じ扱い。書き込みはそのPDFに反映される（pdf-write.js）
-   - 最後に作ったフォルダから始める（localStorage「nn:path」）。紙の種類も覚えておく（「nn:paper」）
+   - 最後に作ったフォルダから始める（localStorage「nn:path」）。テンプレは前回使ったもの（「nn:tpl」）。
+   - 開いているフォルダの中に、新しいフォルダも作れる（右上のボタン）
    - ログインが要るときは、ログインから戻ったあとにこの画面を開き直す（after = 'newNote'）
    - 名前の入力欄は、開いたときだけ作る（ページに置いておくと、スクリブルが反応しやすくなるため） */
 (function () {
   'use strict';
   var App = window.App;
   var $ = function (id) { return document.getElementById(id); };
-  var A4 = { w: 595, h: 842 }, LINE = '#c7d1de';
   var box = $('nn'), list = $('nnList'), pathEl = $('nnPath'), makeBtn = $('nnMake'), msg = $('nnMsg');
-  var path = [], tok = 0, busy = false, paper = { bg: 'lined', land: false };
+  var path = [], tok = 0, busy = false;
 
   function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -24,14 +24,13 @@
     if (!window.GAuth || !window.Drive) return;
     if (!navigator.onLine) { App.setStatus('新しいノートは、インターネットにつながっているときに作れます'); return; }
     if (!GAuth.hasToken()) { login(); return; } // ログイン（タップの直後に）
-    paper = read('nn:paper', paper);
     path = read('nn:path', null) || [{ id: 'root', name: 'マイドライブ' }];
     var slot = $('nnNameSlot'); slot.textContent = '';
     var inp = document.createElement('input');
     inp.id = 'nnName'; inp.type = 'text'; inp.value = today(); inp.autocomplete = 'off'; inp.spellcheck = false;
     slot.appendChild(inp);
     msg.textContent = '';
-    markPaper();
+    markTpl();
     box.classList.add('open');
     show();
   }
@@ -40,7 +39,7 @@
     Promise.resolve(GAuth.getToken('newNote')).then(function (t) { if (t) { if (box.classList.contains('open')) show(); else open(); } },
       function (e) { App.setStatus(PdfOpen.message(e && e.message)); });
   }
-  function close() { tok++; box.classList.remove('open'); $('nnNameSlot').textContent = ''; busy = false; makeBtn.disabled = false; }
+  function close() { tok++; box.classList.remove('open'); $('nnNameSlot').textContent = ''; busy = false; makeBtn.disabled = false; Tpl.close(); }
 
   /* ---------- フォルダの一覧 ---------- */
   async function token() {
@@ -57,6 +56,7 @@
     $('nnBack').style.visibility = path.length ? '' : 'hidden';
     var here = at && at.id !== 'shared'; // 「共有アイテム」そのものには作れない（中のフォルダを選ぶ）
     makeBtn.disabled = !here;
+    $('nnNewDir').hidden = !here;
     makeBtn.textContent = here ? '「' + at.name + '」に作る' : 'フォルダを選んでください';
     list.innerHTML = '<p class="nn-note">読み込み中…</p>';
     try {
@@ -97,32 +97,54 @@
   $('nnClose').addEventListener('click', close);
   box.addEventListener('click', function (e) { if (e.target === box) close(); });
 
-  /* ---------- 紙の種類 ---------- */
-  function markPaper() {
-    Array.prototype.forEach.call(box.querySelectorAll('[data-bg]'), function (b) { b.classList.toggle('on', b.dataset.bg === paper.bg); });
-    Array.prototype.forEach.call(box.querySelectorAll('[data-land]'), function (b) { b.classList.toggle('on', (b.dataset.land === '1') === paper.land); });
+  /* ---------- テンプレ ---------- */
+  function markTpl() {
+    var it = Tpl.info();
+    $('nnTplImg').src = Tpl.thumb();
+    $('nnTplImg').parentNode.classList.toggle('land', it.land);
+    $('nnTplName').textContent = it.label;
   }
-  box.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-bg],[data-land]'); if (!b) return;
-    if (b.dataset.bg) paper.bg = b.dataset.bg; else paper.land = b.dataset.land === '1';
-    write('nn:paper', paper); markPaper();
+  $('nnTpl').addEventListener('click', function () { Tpl.open('pick'); });
+  Tpl.onChange(function () { if (box.classList.contains('open')) markTpl(); });
+
+  /* ---------- 新しいフォルダ ---------- */
+  $('nnNewDir').addEventListener('click', function () {
+    if ($('nnDirName')) { $('nnDirName').focus(); return; }
+    var at = path[path.length - 1]; if (!at || at.id === 'shared') return;
+    var f = document.createElement('div'); f.className = 'nn-newdir';
+    f.innerHTML = FOLDER + '<span class="nn-dirslot"></span><button class="nn-dirok">作る</button><button class="nn-dirno">やめる</button>';
+    var inp = document.createElement('input');
+    inp.id = 'nnDirName'; inp.type = 'text'; inp.placeholder = '新しいフォルダの名前'; inp.autocomplete = 'off'; inp.spellcheck = false;
+    f.querySelector('.nn-dirslot').appendChild(inp);
+    list.insertBefore(f, list.firstChild);
+    list.scrollTop = 0;
+    inp.focus();
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); makeDir(at, f); } });
+    f.querySelector('.nn-dirok').addEventListener('click', function () { makeDir(at, f); });
+    f.querySelector('.nn-dirno').addEventListener('click', function () { f.remove(); });
   });
+  async function makeDir(at, f) {
+    var inp = $('nnDirName'), name = String(inp && inp.value || '').replace(/[\\/]/g, '-').trim();
+    if (!name) { inp && inp.focus(); return; }
+    if (f.dataset.busy) return;
+    f.dataset.busy = '1'; f.classList.add('busy');
+    try {
+      var t = await token();
+      var d = await Drive.createFolder(at.id, name, t);
+      if (path[path.length - 1] !== at) return; // 待つ間にほかのフォルダへ移っていた
+      path.push({ id: d.id, name: d.name || name }); // 作ったフォルダに入る（そのままノートを作れる）
+      show();
+      App.setStatus('フォルダ「' + (d.name || name) + '」を作りました');
+    } catch (e) {
+      console.error(e);
+      delete f.dataset.busy; f.classList.remove('busy');
+      if (e.status === 401) { GAuth.invalidate(); App.setStatus('Googleドライブにログインし直してください'); }
+      else if (e.status === 403) App.setStatus('このフォルダの中には作れません（書き込む権限がありません）');
+      else App.setStatus('フォルダを作れませんでした。通信を確かめてください');
+    }
+  }
 
   /* ---------- 作る ---------- */
-  async function makeBytes(title) {
-    await PdfWrite.loadLib();
-    var L = PDFLib, pdf = await L.PDFDocument.create();
-    var w = paper.land ? A4.h : A4.w, h = paper.land ? A4.w : A4.h;
-    var page = pdf.addPage([w, h]), c = L.rgb(0xc7 / 255, 0xd1 / 255, 0xde / 255);
-    if (paper.bg !== 'blank') App.paperLines(w, h, paper.bg).forEach(function (l) {
-      page.drawLine({ start: { x: l[0], y: h - l[1] }, end: { x: l[2], y: h - l[3] }, thickness: 0.6, color: c });
-    });
-    pdf.setTitle(title); pdf.setCreator('手書きノート'); pdf.setProducer('手書きノート');
-    var now = new Date(); pdf.setCreationDate(now); pdf.setModificationDate(now);
-    // 同じ紙を何冊作っても、別のノートになるように（ノートは中身で見分けるため）
-    pdf.getInfoDict().set(L.PDFName.of('TegakiNote'), L.PDFString.of(Date.now().toString(36) + Math.random().toString(36).slice(2)));
-    return pdf.save();
-  }
   async function freeName(at, base, t) {
     var names = await Drive.namesLike(at.id, base, t);
     var n = base + '.pdf';
@@ -138,7 +160,7 @@
     try {
       var t = await token();
       var name = await freeName(at, base, t);
-      var bytes = await makeBytes(name.replace(/\.pdf$/, ''));
+      var bytes = await Tpl.makePdf(name.replace(/\.pdf$/, ''));
       var res = await Drive.createPdf(at.id, name, bytes, t);
       // 書き込みを反映する先は、いま作ったこのPDF（名前で探さなくても見つかるように）
       var sha = hex(await crypto.subtle.digest('SHA-256', bytes));

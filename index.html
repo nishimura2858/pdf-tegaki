@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=90">
+<link rel="stylesheet" href="css/app.css?v=91">
 </head>
 <body class="home-on">
 <header>
@@ -95,7 +95,7 @@
   <div class="h-top">
     <h1 id="homeTitle">手書きノート</h1>
     <div class="h-folder" id="folderHead"><button id="favUp" aria-label="お気に入りに戻る">‹ お気に入り</button><h1 id="folderName"></h1><button class="t-act h-fmore" id="folderMore" aria-label="フォルダのメニュー"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="1.5" class="fill"/><circle cx="12" cy="12" r="1.5" class="fill"/><circle cx="17.5" cy="12" r="1.5" class="fill"/></svg></button></div>
-    <button class="h-close" id="homeClose" hidden>書く画面に戻る</button>
+    <div class="h-acts"><button class="h-gear" id="homeGear" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.6 2.3 2.7-.7.6 2.7 2.6 1-1 2.6 1.9 2-1.9 2 1 2.6-2.6 1-.6 2.7-2.7-.7L12 21.2l-1.6-2.3-2.7.7-.6-2.7-2.6-1 1-2.6L3.6 12l1.9-2-1-2.6 2.6-1 .6-2.7 2.7.7z"/></svg></button><button class="h-close" id="homeClose" hidden>書く画面に戻る</button></div>
   </div>
   <section class="h-sec" id="folderAddSec">
     <div class="h-open">
@@ -211,16 +211,35 @@
 <!-- 新しいノート（newnote.js）: Googleドライブのフォルダを選んで、真っさらなPDFを作る -->
 <div id="nn">
   <div class="nn-box">
-    <div class="nn-head"><button class="nn-back" id="nnBack" aria-label="戻る">‹</button><b id="nnPath"></b><button class="nn-x" id="nnClose">キャンセル</button></div>
+    <div class="nn-head"><button class="nn-back" id="nnBack" aria-label="戻る">‹</button><b id="nnPath"></b><button class="nn-dir" id="nnNewDir" aria-label="このフォルダの中に新しいフォルダを作る" title="新しいフォルダ"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M12 10.5v6M9 13.5h6"/></svg></button><button class="nn-x" id="nnClose">キャンセル</button></div>
     <div class="nn-list" id="nnList"></div>
     <div class="nn-foot">
       <label class="nn-label">名前<span id="nnNameSlot"></span></label>
-      <div class="nn-opts">
-        <div class="nn-seg"><button data-bg="blank">白紙</button><button data-bg="grid">方眼</button><button data-bg="lined">罫線</button></div>
-        <div class="nn-seg"><button data-land="0">縦</button><button data-land="1">横</button></div>
-      </div>
+      <button class="nn-tpl" id="nnTpl"><span class="tp-img"><img id="nnTplImg" alt=""></span><span class="nn-tplt"><small>テンプレ</small><b id="nnTplName"></b></span><i>テンプレを選ぶ ›</i></button>
       <p class="nn-msg" id="nnMsg"></p>
       <button class="nn-make" id="nnMake"></button>
+    </div>
+  </div>
+</div>
+
+<!-- テンプレを選ぶ（templates.js） -->
+<div id="tp">
+  <div class="nn-box tp-box">
+    <div class="nn-head"><span class="nn-pad"></span><b id="tpTitle">テンプレを選ぶ</b><button class="nn-x" id="tpClose">閉じる</button></div>
+    <div class="nn-list" id="tpBody"></div>
+  </div>
+  <input id="tpFile" type="file" accept="application/pdf" multiple hidden>
+</div>
+
+<!-- 設定（ホームの右上の歯車） -->
+<div id="st">
+  <div class="nn-box st-box">
+    <div class="nn-head"><span class="nn-pad"></span><b>設定</b><button class="nn-x" id="stClose">閉じる</button></div>
+    <div class="nn-list" id="stBody">
+      <button class="st-row" id="stTpl"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="11" height="15" rx="1.5"/><path d="M9 6.5h11v14H9"/><path d="M7 7.5h5M7 10.5h5M7 13.5h3"/></svg><span><b>テンプレ</b><small>新しいノートのひな形。よく使うPDFを入れておけます</small></span><i>›</i></button>
+      <button class="st-row" id="stBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/></svg><span><b>共用の白紙のノートを開く</b><small>Googleドライブに置かない、このアプリだけのノート</small></span><i>›</i></button>
+      <button class="st-row" id="stLogin"><svg viewBox="0 0 24 24"><path d="M8.5 4h7l5.5 9.5-3.5 6h-11L3 13.5z"/><path d="M8.5 4l5.5 9.5H21M3 13.5h11l-3.5 6"/></svg><span><b>Googleドライブ</b><small id="stLoginTxt"></small></span><i>›</i></button>
+      <button class="st-row" id="stUpdate"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg><span><b>最新の版にする</b><small id="stVer"></small></span><i>›</i></button>
     </div>
   </div>
 </div>
@@ -252,25 +271,27 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=90"></script>
-<script src="js/app.js?v=90"></script>
-<script src="js/shapes.js?v=90"></script>
-<script src="js/toolbar.js?v=90"></script>
-<script src="js/lasso.js?v=90"></script>
-<script src="js/pages.js?v=90"></script>
-<script src="js/google-auth.js?v=90"></script>
-<script src="js/drive.js?v=90"></script>
-<script src="js/drive-sync.js?v=90"></script>
+<script src="js/config.js?v=91"></script>
+<script src="js/app.js?v=91"></script>
+<script src="js/shapes.js?v=91"></script>
+<script src="js/toolbar.js?v=91"></script>
+<script src="js/lasso.js?v=91"></script>
+<script src="js/pages.js?v=91"></script>
+<script src="js/google-auth.js?v=91"></script>
+<script src="js/drive.js?v=91"></script>
+<script src="js/drive-sync.js?v=91"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=90"></script>
-<script src="js/carry.js?v=90"></script>
-<script src="js/pdf-open.js?v=90"></script>
-<script src="js/inbox.js?v=90"></script>
-<script src="js/newnote.js?v=90"></script>
-<script src="js/pdf-write.js?v=90"></script>
-<script src="js/share.js?v=90"></script>
-<script src="js/palette.js?v=90"></script>
-<script src="js/slide.js?v=90"></script>
+<script src="js/home.js?v=91"></script>
+<script src="js/carry.js?v=91"></script>
+<script src="js/pdf-open.js?v=91"></script>
+<script src="js/inbox.js?v=91"></script>
+<script src="js/templates.js?v=91"></script>
+<script src="js/newnote.js?v=91"></script>
+<script src="js/settings.js?v=91"></script>
+<script src="js/pdf-write.js?v=91"></script>
+<script src="js/share.js?v=91"></script>
+<script src="js/palette.js?v=91"></script>
+<script src="js/slide.js?v=91"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

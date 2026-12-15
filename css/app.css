@@ -781,3 +781,65 @@ header { position: relative; z-index: 10; background: var(--bg); }
 .nn-msg:empty { display: none; }
 .nn-make { border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: inherit; font-size: 16px; font-weight: 700; padding: 13px; cursor: pointer; touch-action: manipulation; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nn-make:disabled { opacity: .45; }
+
+/* ---------- 新しいノート: テンプレのボタン・新しいフォルダ（v91） ---------- */
+.nn-dir { flex: none; width: 40px; height: 36px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; touch-action: manipulation; display: grid; place-items: center; }
+.nn-dir svg { width: 25px; height: 25px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.nn-dir:active { background: var(--sel); }
+.nn-dir[hidden] { display: none; }
+.nn-pad { flex: none; width: 60px; }
+.nn-newdir { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin: 2px 0 6px; background: var(--sel); border-radius: 10px; }
+.nn-newdir > svg { flex: none; width: 26px; height: 26px; fill: none; stroke: #7d95d8; stroke-width: 1.7; stroke-linejoin: round; }
+.nn-newdir.busy { opacity: .5; pointer-events: none; }
+.nn-dirslot { flex: 1; min-width: 0; }
+#nnDirName { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--text); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.nn-dirok, .nn-dirno { flex: none; border: 0; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 12px; cursor: pointer; touch-action: manipulation; }
+.nn-dirok { background: var(--accent); color: var(--accent-text); }
+.nn-dirno { background: transparent; color: var(--muted); }
+.nn-tpl { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 8px 12px; font: inherit; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.nn-tpl:active { background: var(--sel); }
+.nn-tpl .tp-img { width: 38px; height: 50px; }
+.nn-tpl .tp-img.land { width: 50px; height: 38px; }
+.nn-tplt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nn-tplt small { color: var(--muted); font-size: 12px; }
+.nn-tplt b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nn-tpl i { flex: none; font-style: normal; color: var(--accent); font-weight: 600; font-size: 14px; }
+
+/* テンプレを選ぶ・設定 */
+#tp, #st { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(40,32,24,.35); }
+#st { z-index: 41; }
+#tp { z-index: 42; }
+#tp.open, #st.open { display: flex; }
+.tp-box { width: min(680px, 100%); }
+.st-box { width: min(560px, 100%); max-height: min(560px, 100%); }
+.tp-sechead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 8px 8px; }
+.tp-sechead h3 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 700; }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; padding: 0 8px 8px; }
+.tp-card { position: relative; }
+.tp-pick, .tp-add { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; padding: 8px 4px; border-radius: 12px; font: inherit; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.tp-pick:active, .tp-add:active { background: var(--sel); }
+.tp-card.on .tp-pick { background: var(--sel); }
+.tp-card.on .tp-img { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tp-pick b, .tp-add b { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-pick small, .tp-add small { color: var(--muted); font-size: 11.5px; margin-top: -4px; }
+.tp-img { display: grid; place-items: center; width: 76px; height: 104px; background: #fff; border-radius: 4px; box-shadow: 0 1px 4px rgba(52,44,34,.22); overflow: hidden; }
+.tp-img.land { width: 104px; height: 76px; margin: 14px 0; }
+.tp-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tp-add .tp-img { box-shadow: none; border: 2px dashed var(--line); background: transparent; }
+.tp-add .tp-img i { font-style: normal; font-size: 30px; color: var(--accent); }
+.tp-del { position: absolute; top: 2px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(52,44,34,.3); color: var(--muted); font-size: 16px; cursor: pointer; touch-action: manipulation; }
+.tp-note { margin: 6px 14px 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.st-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; background: transparent; padding: 14px 12px; border-radius: 10px; font: inherit; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.st-row + .st-row { border-top: 1px solid var(--line); border-radius: 0; }
+.st-row:active { background: var(--sel); }
+.st-row svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.st-row span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-row b { font-size: 16px; }
+.st-row small { color: var(--muted); font-size: 12.5px; }
+.st-row i { font-style: normal; color: var(--muted); font-size: 20px; }
+
+/* ホームの右上: 設定の歯車 */
+.h-acts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.h-gear { width: 42px; height: 42px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
+.h-gear:active { background: var(--sel); }
+.h-gear svg { width: 26px; height: 26px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
