@@ -218,7 +218,51 @@
     return call(API + '?' + p.toString(), token).then(function (d) { return d.files || []; });
   }
 
+  /* ---------- 新しいノート（newnote.js）で使うもの ---------- */
+  // フォルダの中のフォルダ（名前の順）。parentId は 'root'（マイドライブ）か、フォルダ・共有ドライブのID
+  async function listFolders(parentId, token) {
+    var out = [], pageToken = '';
+    do {
+      var p = new URLSearchParams({
+        q: "'" + q(parentId) + "' in parents and mimeType='" + FOLDER_MIME + "' and trashed=false",
+        fields: 'nextPageToken,files(id,name,appProperties)', pageSize: '200', orderBy: 'name',
+        supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'
+      });
+      if (pageToken) p.set('pageToken', pageToken);
+      var d = await call(API + '?' + p.toString(), token);
+      out = out.concat(d.files || []);
+      pageToken = d.nextPageToken || '';
+    } while (pageToken && out.length < 1000);
+    // このアプリの手書きデータのフォルダは出さない
+    return out.filter(function (f) { return !(f.appProperties && f.appProperties.pdfTegaki === 'folder'); });
+  }
+  // 共有ドライブ（なければ空）
+  function listSharedDrives(token) {
+    return call('https://www.googleapis.com/drive/v3/drives?pageSize=50&fields=drives(id,name)', token)
+      .then(function (d) { return d.drives || []; }, function () { return []; });
+  }
+  // フォルダの中にある、同じ名前のファイルの名前（重ならない名前を決めるため）
+  function namesLike(parentId, base, token) {
+    var p = new URLSearchParams({
+      q: "'" + q(parentId) + "' in parents and name contains '" + q(base) + "' and trashed=false",
+      fields: 'files(name)', pageSize: '100', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'
+    });
+    return call(API + '?' + p.toString(), token).then(function (d) { return (d.files || []).map(function (f) { return f.name; }); });
+  }
+  // フォルダに新しいPDFを作る
+  function createPdf(parentId, name, bytes, token) {
+    var b = 'pdftegaki' + Math.random().toString(16).slice(2);
+    var meta = { name: name, mimeType: 'application/pdf', parents: [parentId] };
+    var body = new Blob([
+      '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n' +
+      '--' + b + '\r\nContent-Type: application/pdf\r\n\r\n', bytes, '\r\n--' + b + '--']);
+    return call(UPLOAD + '?uploadType=multipart&fields=id,name,md5Checksum&supportsAllDrives=true', token, {
+      method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: body
+    });
+  }
+
   window.Drive = {
+    listFolders: listFolders, listSharedDrives: listSharedDrives, namesLike: namesLike, createPdf: createPdf,
     listNewPdfs: listNewPdfs,
     downloadFile: downloadFile, ensureFolder: ensureFolder, findStrokes: findStrokes, findStrokesByName: findStrokesByName,
     getJson: getJson, createStrokes: createStrokes, updateStrokes: updateStrokes,

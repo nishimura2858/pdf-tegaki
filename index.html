@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=88">
+<link rel="stylesheet" href="css/app.css?v=89">
 </head>
 <body class="home-on">
 <header>
@@ -76,7 +76,7 @@
     </div>
     <div id="hint">
       <strong>左上のフォルダのボタンからPDFを選ぶと、Apple Pencilで書き込めます</strong>
-      <span>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。ページの下で指を上に引っぱっても次のページへ（最後のページではページを追加）。指2本のピンチで拡大縮小もできます。</span>
+      <span>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</span>
     </div>
   </div>
   <div id="pull"><span class="ic"></span><span class="tx" id="pullText"></span></div>
@@ -106,7 +106,7 @@
   <section class="h-sec" id="homeOpenSec">
     <div class="h-open">
       <button class="h-card" id="homePick"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg><span><b>ファイルアプリから開く</b><small>このiPad・iCloud Drive・Googleドライブなど</small></span></button>
-      <button class="h-card" id="homeBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M12 11.5v6M9 14.5h6"/></svg><span><b>白紙のノート</b><small>PDFなしで書き始める</small></span></button>
+      <button class="h-card" id="homeBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M12 11.5v6M9 14.5h6"/></svg><span><b>新しいノート</b><small>Googleドライブの好きなフォルダに作る</small></span></button>
     </div>
   </section>
   <section class="h-sec" id="favSec">
@@ -119,7 +119,7 @@
     <div class="h-grid" id="recentGrid"></div>
     <p class="h-empty" id="recentEmpty" hidden>まだありません。「ファイルアプリから開く」でPDFを選んでください</p>
   </section>
-  <details class="h-help"><summary>使い方</summary><p>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。ページの下で指を上に引っぱっても次のページへ（最後のページではページを追加）。指2本のピンチで拡大縮小もできます。</p></details>
+  <details class="h-help"><summary>使い方</summary><p>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</p></details>
 </div>
 
 <!-- ポップアップ（ボタンの下にふわっと出る） -->
@@ -208,6 +208,23 @@
 <div id="pager" hidden><button class="pg" id="prev" aria-label="前のページ">‹</button><span id="pageLabel">- / -</span><button class="pg" id="next" aria-label="次のページ">›</button></div>
 <div id="status" role="status">PDFを開いてください</div>
 
+<!-- 新しいノート（newnote.js）: Googleドライブのフォルダを選んで、真っさらなPDFを作る -->
+<div id="nn">
+  <div class="nn-box">
+    <div class="nn-head"><button class="nn-back" id="nnBack" aria-label="戻る">‹</button><b id="nnPath"></b><button class="nn-x" id="nnClose">キャンセル</button></div>
+    <div class="nn-list" id="nnList"></div>
+    <div class="nn-foot">
+      <label class="nn-label">名前<span id="nnNameSlot"></span></label>
+      <div class="nn-opts">
+        <div class="nn-seg"><button data-bg="blank">白紙</button><button data-bg="grid">方眼</button><button data-bg="lined">罫線</button></div>
+        <div class="nn-seg"><button data-land="0">縦</button><button data-land="1">横</button></div>
+      </div>
+      <p class="nn-msg" id="nnMsg"></p>
+      <button class="nn-make" id="nnMake"></button>
+    </div>
+  </div>
+</div>
+
 <div id="dlg">
   <div class="box">
     <strong>手書きデータ（JSON）</strong>
@@ -235,24 +252,25 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=88"></script>
-<script src="js/app.js?v=88"></script>
-<script src="js/shapes.js?v=88"></script>
-<script src="js/toolbar.js?v=88"></script>
-<script src="js/lasso.js?v=88"></script>
-<script src="js/pages.js?v=88"></script>
-<script src="js/google-auth.js?v=88"></script>
-<script src="js/drive.js?v=88"></script>
-<script src="js/drive-sync.js?v=88"></script>
+<script src="js/config.js?v=89"></script>
+<script src="js/app.js?v=89"></script>
+<script src="js/shapes.js?v=89"></script>
+<script src="js/toolbar.js?v=89"></script>
+<script src="js/lasso.js?v=89"></script>
+<script src="js/pages.js?v=89"></script>
+<script src="js/google-auth.js?v=89"></script>
+<script src="js/drive.js?v=89"></script>
+<script src="js/drive-sync.js?v=89"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=88"></script>
-<script src="js/carry.js?v=88"></script>
-<script src="js/pdf-open.js?v=88"></script>
-<script src="js/inbox.js?v=88"></script>
-<script src="js/pdf-write.js?v=88"></script>
-<script src="js/share.js?v=88"></script>
-<script src="js/palette.js?v=88"></script>
-<script src="js/slide.js?v=88"></script>
+<script src="js/home.js?v=89"></script>
+<script src="js/carry.js?v=89"></script>
+<script src="js/pdf-open.js?v=89"></script>
+<script src="js/inbox.js?v=89"></script>
+<script src="js/newnote.js?v=89"></script>
+<script src="js/pdf-write.js?v=89"></script>
+<script src="js/share.js?v=89"></script>
+<script src="js/palette.js?v=89"></script>
+<script src="js/slide.js?v=89"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

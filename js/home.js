@@ -188,7 +188,7 @@
     var t = e.target.closest('button'); if (!t) return;
     var d = t.dataset;
     if (t.id === 'homePick') { $('file').click(); return; } // タップのその場で開く（待つとiPadが開かせてくれない）
-    if (t.id === 'homeBlank') { App.blank(); return; }
+    if (t.id === 'homeBlank') { NewNote.open(); return; } // 共用の白紙のノートは「その他」から開ける
     if (t.id === 'homeClose') { hide(); return; }
     if (t.id === 'favUp') { leaveFolder(); return; }
     if (t.id === 'folderMore') { if (cur) folderMenu(t, cur); return; }

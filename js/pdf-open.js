@@ -252,13 +252,14 @@
   // 起動時: ログインから戻ってきたときは結果を伝え、どちらの場合も前回のPDFを開く
   (async function () {
     var r = await GAuth.consumeRedirect();
-    if (r) GAuth.takeAfter();
+    var after = r ? GAuth.takeAfter() : null;
     // ふだんはホーム画面（PDFを選ぶ画面）から始める。
     // ログインから戻ったときと、新しい版に切り替えて読み直したときだけ、前のPDFを開き直す
     var again = false;
     try { again = sessionStorage.getItem('tegaki:reopen') === '1'; sessionStorage.removeItem('tegaki:reopen'); } catch (e) {}
     var opened = (r || again) ? await reopenLast(!r) : false;
     if (!opened) Home.render().catch(function () {});
+    if (after === 'newNote' && r && !r.error && window.NewNote) { Home.show(); NewNote.open(); return; } // 新しいノートを作る途中でログインした
     if (r && r.error) App.setStatus(message(r.error));
     else if (r && opened && !needLogin) App.setStatus('ログインしました');
   })();
