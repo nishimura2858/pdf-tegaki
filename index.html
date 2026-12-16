@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=93">
+<link rel="stylesheet" href="css/app.css?v=94">
 </head>
 <body class="home-on">
 <header>
@@ -239,9 +239,35 @@
     <div class="nn-head"><span class="nn-pad"></span><b>設定</b><button class="nn-x" id="stClose">閉じる</button></div>
     <div class="nn-list" id="stBody">
       <button class="st-row" id="stTpl"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="11" height="15" rx="1.5"/><path d="M9 6.5h11v14H9"/><path d="M7 7.5h5M7 10.5h5M7 13.5h3"/></svg><span><b>テンプレ</b><small>新しいノートのひな形。よく使うPDFを入れておけます</small></span><i>›</i></button>
+      <button class="st-row" id="stSq"><svg viewBox="0 0 24 24"><path d="M5.5 18.5l1.3-4.2L16 5.1a1.7 1.7 0 0 1 2.4 0l.5.5a1.7 1.7 0 0 1 0 2.4l-9.2 9.2z"/><path d="M3.5 13.5l-1.5-1.5M5 10.5L4 8.5M18.5 15.5l1.5 1.5M15.5 18.5l1 2"/></svg><span><b>スクイーズで道具を切り替える</b><small>Apple Pencil Pro を握るたびに、選んだ道具を順に切り替えます</small></span><i>›</i></button>
       <button class="st-row" id="stBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/></svg><span><b>共用の白紙のノートを開く</b><small>Googleドライブに置かない、このアプリだけのノート</small></span><i>›</i></button>
       <button class="st-row" id="stLogin"><svg viewBox="0 0 24 24"><path d="M8.5 4h7l5.5 9.5-3.5 6h-11L3 13.5z"/><path d="M8.5 4l5.5 9.5H21M3 13.5h11l-3.5 6"/></svg><span><b>Googleドライブ</b><small id="stLoginTxt"></small></span><i>›</i></button>
       <button class="st-row" id="stUpdate"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg><span><b>最新の版にする</b><small id="stVer"></small></span><i>›</i></button>
+    </div>
+  </div>
+</div>
+
+<div id="sq">
+  <div class="nn-box st-box sq-box">
+    <div class="nn-head"><button class="nn-back" id="sqBack" aria-label="設定に戻る">‹</button><b>スクイーズで道具を切り替える</b><button class="nn-x" id="sqClose">閉じる</button></div>
+    <div class="nn-list">
+      <button class="st-row sq-on" id="sqOn" role="switch" aria-checked="false"><span><b>使う</b><small id="sqState"></small></span><i class="sq-sw"></i></button>
+      <p class="nn-sub">切り替える道具（2つ以上）</p>
+      <div class="sq-tools" id="sqTools"></div>
+      <p class="sq-order" id="sqOrder"></p>
+      <div id="sqUrlBox" hidden>
+        <p class="nn-sub">ショートカットに入れるURL</p>
+        <div class="sq-url" id="sqUrl"></div>
+        <button class="nn-make sq-copy" id="sqCopy">URLをコピー</button>
+      </div>
+      <p class="nn-sub">はじめに1回だけ</p>
+      <ol class="sq-how">
+        <li>上の「使う」をオンにして、URLをコピーします</li>
+        <li>ショートカットアプリで「URLの内容を取得」だけのショートカットを作り、URLのところに貼ります</li>
+        <li>iPadの「設定」→「Apple Pencil」→「スクイーズ」で「ショートカット」を選び、そのショートカットを選びます</li>
+        <li>ノートを開いてスクイーズします（はじめの1回だけ出る確認は「許可」→「常に許可」）</li>
+      </ol>
+      <p class="sq-note">このアプリが前に出ていて、ノートを開いているときに切り替わります。URLは、この端末だけの合言葉入りです。人に教えないでください。</p>
     </div>
   </div>
 </div>
@@ -273,27 +299,28 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=93"></script>
-<script src="js/app.js?v=93"></script>
-<script src="js/shapes.js?v=93"></script>
-<script src="js/toolbar.js?v=93"></script>
-<script src="js/lasso.js?v=93"></script>
-<script src="js/pages.js?v=93"></script>
-<script src="js/google-auth.js?v=93"></script>
-<script src="js/drive.js?v=93"></script>
-<script src="js/drive-sync.js?v=93"></script>
+<script src="js/config.js?v=94"></script>
+<script src="js/app.js?v=94"></script>
+<script src="js/shapes.js?v=94"></script>
+<script src="js/toolbar.js?v=94"></script>
+<script src="js/lasso.js?v=94"></script>
+<script src="js/pages.js?v=94"></script>
+<script src="js/google-auth.js?v=94"></script>
+<script src="js/drive.js?v=94"></script>
+<script src="js/drive-sync.js?v=94"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=93"></script>
-<script src="js/carry.js?v=93"></script>
-<script src="js/pdf-open.js?v=93"></script>
-<script src="js/inbox.js?v=93"></script>
-<script src="js/templates.js?v=93"></script>
-<script src="js/newnote.js?v=93"></script>
-<script src="js/settings.js?v=93"></script>
-<script src="js/pdf-write.js?v=93"></script>
-<script src="js/share.js?v=93"></script>
-<script src="js/palette.js?v=93"></script>
-<script src="js/slide.js?v=93"></script>
+<script src="js/home.js?v=94"></script>
+<script src="js/carry.js?v=94"></script>
+<script src="js/pdf-open.js?v=94"></script>
+<script src="js/inbox.js?v=94"></script>
+<script src="js/templates.js?v=94"></script>
+<script src="js/newnote.js?v=94"></script>
+<script src="js/settings.js?v=94"></script>
+<script src="js/squeeze.js?v=94"></script>
+<script src="js/pdf-write.js?v=94"></script>
+<script src="js/share.js?v=94"></script>
+<script src="js/palette.js?v=94"></script>
+<script src="js/slide.js?v=94"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

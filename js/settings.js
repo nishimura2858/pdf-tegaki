@@ -2,6 +2,7 @@
    - テンプレ（templates.js の画面を、消したり足したりできる形で開く）
    - 共用の白紙のノート（Googleドライブに置かないノート）
    - Googleドライブにつながっているか（つながっていなければログイン）
+   - スクイーズで道具を切り替える（squeeze.js の画面を開く。v94）
    - 最新の版にする（新しい版がないか見に行く） */
 (function () {
   'use strict';
@@ -31,6 +32,7 @@
     switch (b.id) {
       case 'stClose': close(); break;
       case 'stTpl': Tpl.open('manage'); break;
+      case 'stSq': if (window.Squeeze) Squeeze.open(); break;
       case 'stBlank': close(); App.blank(); break;
       case 'stLogin':
         if (!window.GAuth) break;

@@ -846,3 +846,24 @@ header { position: relative; z-index: 10; background: var(--bg); }
 /* ノートの名前・置き場所を変える（新しいノートと同じ画面） */
 .nn-where { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .nn-where[hidden], .nn-tpl[hidden] { display: none; }
+
+/* ---------- スクイーズで道具を切り替える（squeeze.js。v94） ---------- */
+#sq { position: fixed; inset: 0; z-index: 43; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(40,32,24,.2); }
+#sq.open { display: flex; }
+.sq-box { max-height: min(720px, 100%); height: auto; }
+.sq-box .nn-head b { font-size: 16px; }
+.sq-sw { flex: none; position: relative; width: 50px; height: 30px; border-radius: 15px; background: var(--line); transition: background .2s; }
+.sq-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.sq-on.on .sq-sw { background: var(--accent); }
+.sq-on.on .sq-sw::after { transform: translateX(20px); }
+.sq-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 6px; }
+.sq-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 4px 8px; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; touch-action: manipulation; }
+.sq-tool svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.sq-tool svg .fill { fill: currentColor; }
+.sq-tool.on { border-color: var(--accent); color: var(--accent); background: var(--sel); font-weight: 700; }
+.sq-order { margin: 10px 12px 4px; font-size: 13px; color: var(--muted); }
+.sq-url { margin: 0 8px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; word-break: break-all; -webkit-user-select: all; user-select: all; }
+.sq-copy { display: block; width: calc(100% - 16px); margin: 0 8px; }
+.sq-how { margin: 4px 8px 6px; padding-left: 22px; font-size: 13.5px; line-height: 1.6; }
+.sq-how li + li { margin-top: 4px; }
+.sq-note { margin: 8px 12px 12px; font-size: 12.5px; color: var(--muted); }
