@@ -298,7 +298,9 @@ header { position: relative; z-index: 10; background: var(--bg); }
 /* flow: 書ける紙（wrap）と、見開きのもう片方（still）、めくる紙（turn）をまとめたもの */
 #flow { position: relative; margin: 0 auto; padding: 4px 0 44px; }
 #flow.noscrub { padding-bottom: 8px; }
-#flow.pinching { will-change: transform; }
+/* 紙全体を、いつも1枚の層にしておく（v96）。前はピンチの間だけ層にしていて、指を離して層を外す瞬間に、
+   iPadで紙が一瞬消えて（チカッと）見えていた。外さなければ、その瞬間がなくなる */
+#flow { will-change: transform; }
 #flow.spread { display: flex; align-items: flex-start; }
 #flow.spread #wrap { flex: none; }
 #flow.spread.act-r #wrap { order: 2; }
