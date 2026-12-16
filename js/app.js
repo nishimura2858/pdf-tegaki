@@ -1063,6 +1063,7 @@
   /* ---------- ファイルを開く ---------- */
   function openDoc(doc, name, key) {
     flushSave(); // 前のファイルの未保存分を、切り替える前に保存する
+    if (spring) { clearTimeout(spring.timer); spring = null; flow.style.transition = ''; clearPinchStyle(); } // 前のノートのピンチの戻りは捨てる
     S.pdf = doc; S.hasFile = true; S.name = name; S.key = key;
     S.page = 1; S.zoom = 1; S.live = null;
     sizes = {}; baseCache = {}; baseList = []; quick = {}; quickList = []; stTok++; setStill(null); upTok++; upHold = true; setUp(null); upHold = false; // 前のファイルの絵は使わない
@@ -1299,7 +1300,16 @@
     var ids = Object.keys(touches), a = touches[ids[0]], b = touches[ids[1]];
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
   }
+  /* 限界を越えたピンチ（v95）: GoodNotesのように、越えた分は重く（少しだけ）縮む・広がる。離すと限界までふわっと戻る */
+  function rubber(z, lo, hi) {
+    if (z < lo) return lo * Math.pow(z / lo, 0.35);
+    if (z > hi) return hi * Math.pow(z / hi, 0.35);
+    return z;
+  }
+  var spring = null; // ふわっと戻している最中 { done: 続き }
+  function finishSpring() { var sp = spring; if (!sp) return; spring = null; clearTimeout(sp.timer); sp.done(); }
   function startPinch() {
+    finishSpring(); // 戻している最中にまたつまんだら、戻し終えたことにしてから始める
     if (landing) { landing = false; clearPinchStyle(); } // 前のピンチの描き直しを待っている
     flow.style.transition = '';
     var m = tMetrics(), rc = flow.getBoundingClientRect();
@@ -1315,10 +1325,10 @@
       var p = pinch; if (!p) return;
       p.raf = 0;
       var m = tMetrics();
-      var z = Math.min(MAXZOOM, Math.max(p.min, p.z0 * m.d / p.d0));
+      var z = rubber(p.z0 * m.d / p.d0, p.min, MAXZOOM);
       p.s = z / p.z0; p.cx = m.cx; p.cy = m.cy;
       flow.style.transform = 'translate3d(' + (m.cx - p.cx0) + 'px,' + (m.cy - p.cy0) + 'px,0) scale(' + p.s + ')';
-      var pct = Math.round(z * 100);
+      var pct = Math.round(Math.min(MAXZOOM, Math.max(p.min, z)) * 100);
       if (pct !== p.pct) { p.pct = pct; flashPager(pct + '%'); }
     });
   }
@@ -1329,6 +1339,17 @@
      端より先へは行けないので、届かない分は、なめらかに端まで寄せる（ぱっと飛ばない） */
   function endPinch() {
     var p = pinch; if (p.raf) cancelAnimationFrame(p.raf); pinch = null;
+    var z = p.z0 * p.s, zc = Math.min(MAXZOOM, Math.max(p.min, z));
+    if (Math.abs(zc - z) > 0.002) { // 限界を越えていた: まず限界の大きさまで、ふわっと戻す
+      p.s = zc / p.z0;
+      flow.style.transition = 'transform .3s cubic-bezier(.2,.9,.3,1)';
+      flow.style.transform = 'translate3d(' + (p.cx - p.cx0) + 'px,' + (p.cy - p.cy0) + 'px,0) scale(' + p.s + ')';
+      spring = { timer: setTimeout(finishSpring, 300), done: function () { flow.style.transition = ''; landPinch(p); } };
+      return;
+    }
+    landPinch(p);
+  }
+  function landPinch(p) {
     var nz = Math.round(p.z0 * p.s * 100) / 100;
     dbg('ピンチ終了 ' + Math.round(S.zoom * 100) + '% → ' + Math.round(nz * 100) + '%');
     var an = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy, glide: true };
@@ -1867,6 +1888,7 @@
     if (!S.hasFile) return;
     e.preventDefault();
     stopFling();
+    finishSpring(); // ピンチの戻りの途中なら、戻し終えてから
     dropStaleDrawing(e);
     // 指はスクロール・ページめくり（1本で横に払う）・拡大縮小（2本）に使う（書くのはペンだけ）
     if (e.pointerType === 'touch') {
