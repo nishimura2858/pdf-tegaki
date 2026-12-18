@@ -1,77 +1,82 @@
-/* 動かせる設定パレット（色・太さ・図形・消しゴムの大きさ・元に戻す）
-   - 丸いボタンをタップすると、ふわっと開く。もう一度タップすると閉じる
-   - 丸いボタンをドラッグすると、好きな場所に動かせる（位置はこの端末に保存）
-   - パレットの外をさわると（ペンで書き始めたときも）閉じる
+/* 道具の設定（色・太さ・図形・消しゴムの大きさ・元に戻す）
+   - 浮かぶ丸いボタンはやめた（道具の切り替えは Apple Pencil のダブルタップ・スクイーズでできるので）
+   - 使っている道具のボタン（上のバー・集中モードのバー）をもう一度タップすると、そのボタンのそばに開く
+   - もう一度タップする・外をさわる（ペンで書き始めたときも）と閉じる
+   - 太さはスライダーで自由に変えられる（細いほうを細かく動かせるように、目盛りは指数で並べる）
    色・太さの切り替えそのものは toolbar.js が担当 */
 (function () {
   'use strict';
+  var App = window.App, S = App.S;
   var pal = document.getElementById('palette');
-  var bub = document.getElementById('palBubble');
-  var panel = document.getElementById('palPanel');
-  var KEY = 'ui:palette', SIZE = 52, MARGIN = 10;
-  var pos = null, drag = null;
+  var anchor = null;
 
-  // 道具のバーの外側（上のバーなら下、横画面で左に縦に並んでいるなら右）に置く
-  function barEdge() {
-    var r = document.querySelector('header').getBoundingClientRect();
-    return r.height > r.width * 2 ? { x: r.right, y: 0 } : { x: 0, y: r.bottom };
+  // 太さ: スライダー 0〜1000 ⇔ 0.5〜30（指数）
+  var WMIN = 0.5, WMAX = 30, RMAX = 1000;
+  function toWidth(r) { return Math.round(WMIN * Math.pow(WMAX / WMIN, r / RMAX) * 10) / 10; }
+  function toRange(w) { return Math.round(Math.log(Math.max(WMIN, Math.min(WMAX, w)) / WMIN) / Math.log(WMAX / WMIN) * RMAX); }
+  var range = document.getElementById('widthRange'), out = document.getElementById('widthVal');
+  function showWidth(w) {
+    out.textContent = w < 10 ? w.toFixed(1) : String(Math.round(w));
+    // 見本の丸: 実際の太さに近い大きさ（大きすぎると枠からはみ出るので 26px まで）
+    pal.style.setProperty('--wd', Math.max(2, Math.min(26, w * 1.6)) + 'px');
   }
-  function place(x, y) {
-    var maxX = window.innerWidth - SIZE - MARGIN, maxY = window.innerHeight - SIZE - MARGIN - 40, e = barEdge();
-    x = Math.max(e.x + MARGIN, Math.min(maxX, x));
-    y = Math.max(e.y + MARGIN, Math.min(maxY, y));
-    pos = { x: x, y: y };
-    pal.style.left = x + 'px'; pal.style.top = y + 'px';
+  function syncWidth() {
+    if (document.activeElement !== range) range.value = toRange(S.width);
+    showWidth(S.width);
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch (e) {} }
-  function load() {
-    var p = null;
-    try { p = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-    if (p && isFinite(p.x) && isFinite(p.y)) place(p.x, p.y);
-    else place(16, window.innerHeight - SIZE - 90); // 最初は左下
-  }
-  // 開く向き: 右に入りきるなら右、だめなら左（中身の幅は道具によって変わる）
-  function side() {
-    var w = panel.offsetWidth, x = pos.x;
-    var fitR = x + SIZE + 10 + w <= window.innerWidth - 6, fitL = x - 10 - w >= 6;
-    pal.classList.toggle('to-left', fitR && fitL ? x + SIZE / 2 > window.innerWidth / 2 : !fitR);
-  }
-  function setOpen(v) {
-    if (v) side();
-    pal.classList.toggle('open', v);
-    bub.setAttribute('aria-expanded', String(v));
-  }
-
-  bub.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    try { bub.setPointerCapture(e.pointerId); } catch (err) {}
-    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: pos.x, y0: pos.y, moved: false };
+  range.addEventListener('input', function () {
+    var w = toWidth(+range.value);
+    showWidth(w);
+    App.toolbar.setWidth(w);
   });
-  bub.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-    if (!drag.moved) { drag.moved = true; pal.classList.add('dragging'); setOpen(false); }
-    place(drag.x0 + dx, drag.y0 + dy);
-  });
-  function end(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var moved = drag.moved; drag = null;
-    pal.classList.remove('dragging');
-    if (moved) save();
-    else if (e.type === 'pointerup') setOpen(!pal.classList.contains('open'));
-  }
-  bub.addEventListener('pointerup', end);
-  bub.addEventListener('pointercancel', end);
-  // ドラッグ中に画面がスクロールしないように
-  pal.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  range.addEventListener('change', function () { range.blur(); });
 
-  // パレットの外をさわったら（ペンでも指でも）閉じる。さわった所の動き（書く・スクロールなど）はそのまま
+  function place() {
+    if (!anchor) return;
+    var r = anchor.getBoundingClientRect(), w = pal.offsetWidth, h = pal.offsetHeight;
+    var W = window.innerWidth, H = window.innerHeight, x, y;
+    var bar = anchor.closest('.topbar, #focusBar');
+    var vert = bar && bar.offsetHeight > bar.offsetWidth * 1.5;
+    if (vert) {
+      // 縦に並んだバー: 入りきる側（ふつうは右）に、ボタンの高さに合わせて出す
+      x = r.right + 12 + w <= W - 8 ? r.right + 12 : r.left - 12 - w;
+      y = r.top + r.height / 2 - h / 2;
+    } else {
+      x = r.left + r.width / 2 - w / 2;
+      y = r.bottom + 12 + h <= H - 8 ? r.bottom + 12 : r.top - 12 - h;
+    }
+    x = Math.max(8, Math.min(W - w - 8, x));
+    y = Math.max(8, Math.min(H - h - 8, y));
+    pal.style.left = Math.round(x) + 'px'; pal.style.top = Math.round(y) + 'px';
+  }
+  function open(b) {
+    anchor = b;
+    syncWidth();
+    pal.classList.add('open');
+    place();
+  }
+  function close() {
+    if (!pal.classList.contains('open')) return;
+    pal.classList.remove('open');
+    anchor = null;
+  }
+  function toggle(b) {
+    if (pal.classList.contains('open') && anchor === b) close();
+    else open(b);
+  }
+  function isOpen() { return pal.classList.contains('open'); }
+
+  // 外をさわったら（ペンでも指でも）閉じる。さわった所の動き（書く・スクロールなど）はそのまま
+  // 道具のボタンをさわったときは、ボタンのほうで開け閉めを決める
   document.addEventListener('pointerdown', function (e) {
-    if (pal.classList.contains('open') && !pal.contains(e.target)) setOpen(false);
+    if (!isOpen() || pal.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('[data-tool]')) return;
+    close();
   }, true);
+  // スライダーを動かしている間に、画面がスクロールしないように
+  pal.addEventListener('touchmove', function (e) { if (e.target !== range && e.cancelable) e.preventDefault(); }, { passive: false });
 
-  // 元に戻す・やり直す: 上のバーのボタンと同じ動き・同じ押せる／押せない状態
+  // 元に戻す・やり直す: 上のバーのボタンと同じ動き・同じ押せる／押せない状態（集中モードでも使えるように）
   [['undo', 'palUndo'], ['redo', 'palRedo']].forEach(function (ids) {
     var src = document.getElementById(ids[0]), b = document.getElementById(ids[1]);
     b.addEventListener('click', function () { src.click(); });
@@ -80,13 +85,18 @@
     syncDis();
   });
 
-  // 道具を変えると中身の幅が変わるので、開く向きを確かめ直す
-  window.App.on('tool', function () { if (pal.classList.contains('open')) setTimeout(side, 0); });
+  // 道具が変わったら（Apple Pencil での切り替えも）: 開いていれば、新しい道具のボタンのそばに移す
+  App.on('tool', function () {
+    if (!isOpen()) return;
+    setTimeout(function () {
+      var b = document.querySelector((document.body.classList.contains('focus') ? '#focusBar' : '.topbar') + ' [data-tool="' + S.tool + '"]');
+      if (b && b.offsetWidth) { anchor = b; syncWidth(); place(); } else close();
+    }, 0);
+  });
+  App.on('open', close);
 
   var rt = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(rt);
-    rt = setTimeout(function () { if (pos) place(pos.x, pos.y); }, 150);
-  });
-  load();
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(place, 150); });
+
+  App.palette = { toggle: toggle, close: close, isOpen: isOpen, syncWidth: syncWidth };
 })();

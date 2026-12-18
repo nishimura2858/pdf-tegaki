@@ -8,7 +8,6 @@
   var GROUPS = [
     { root: '.topbar .tools', items: '[data-tool]' },
     { root: '#palSlots', items: '[data-slot]', round: true },
-    { root: '#palPanel .widths', items: '[data-width]', round: true },
     { root: '#palPanel', items: '[data-esize]', round: true },
     { root: '#colorPop', items: '[data-pick]', round: true }
   ];

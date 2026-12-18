@@ -422,7 +422,7 @@ header { position: relative; z-index: 10; background: var(--bg); }
   box-shadow: 0 0 0 2px var(--bar);
 }
 #book .tip { text-align: center; color: var(--muted); font-size: 12px; padding: 0 16px 12px; }
-.book-open #palette { visibility: hidden; }
+.book-open #palette { display: none; }
 
 /* 上下に引っぱってページを移る・増やす */
 #pull {
@@ -464,35 +464,22 @@ header { position: relative; z-index: 10; background: var(--bg); }
 #selMenu button:active { background: rgba(255,255,255,.15); }
 #selMenu .danger { color: #ff9a9a; }
 
-/* ---------- 動かせる道具パレット ---------- */
-#palette { position: fixed; z-index: 16; width: 52px; height: 52px; display: none; }
-.has-file #palette { display: block; }
-#palBubble {
-  width: 52px; height: 52px; border-radius: 50%; border: 0; padding: 0; cursor: grab;
-  background: linear-gradient(160deg, var(--pal), var(--pal-2)); color: var(--pal-text);
-  box-shadow: 0 0 0 3px var(--cur), 0 8px 22px rgba(52,44,34,.35);
-  display: flex; align-items: center; justify-content: center;
-  touch-action: none; transition: transform .2s cubic-bezier(.2,1.3,.4,1), box-shadow .2s;
-}
-:root:not([data-group="pens"]) #palBubble { box-shadow: 0 0 0 3px var(--pal-muted), 0 8px 22px rgba(52,44,34,.35); }
-#palIcon { display: flex; }
-#palette.open #palBubble { transform: scale(.9); }
-#palette.dragging #palBubble { transform: scale(1.08); cursor: grabbing; }
-#palPanel {
-  position: absolute; top: 50%; left: 62px;
+/* ---------- 道具の設定（使っている道具をもう一度タップすると開く） ---------- */
+#palette {
+  position: fixed; left: 0; top: 0; z-index: 33;
   display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 28px;
   background: linear-gradient(160deg, var(--pal), var(--pal-2)); color: var(--pal-text);
   box-shadow: 0 12px 30px rgba(52,44,34,.35);
   opacity: 0; visibility: hidden; pointer-events: none; white-space: nowrap;
-  transform: translate(-14px, -50%) scale(.55); transform-origin: 0 50%;
+  transform: scale(.85); transform-origin: 50% 0;
   transition: opacity .15s ease, transform .2s ease, visibility 0s .2s;
 }
-#palette.to-left #palPanel { left: auto; right: 62px; transform: translate(14px, -50%) scale(.55); transform-origin: 100% 50%; }
-#palette.open #palPanel {
-  opacity: 1; visibility: visible; pointer-events: auto;
-  transform: translate(0, -50%) scale(1);
-  transition: opacity .18s ease, transform .34s cubic-bezier(.2,1.35,.35,1), visibility 0s;
+#palette.open {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
+  transition: opacity .18s ease, transform .3s cubic-bezier(.2,1.35,.35,1), visibility 0s;
 }
+.home-on #palette, body:not(.has-file) #palette { display: none; }
+#palPanel { display: contents; }
 .pbtn {
   width: 40px; height: 40px; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
   background: transparent; color: var(--pal-text); touch-action: manipulation;
@@ -509,10 +496,23 @@ header { position: relative; z-index: 10; background: var(--bg); }
 :root:not([data-group="eraser"]) .g-eraser,
 :root:not([data-group="lasso"]) .g-lasso,
 :root:not([data-group="laser"]) .g-laser { display: none; }
-#palPanel .widths { display: flex; align-items: center; }
-#palPanel .wopt { width: 36px; height: 40px; border-radius: 50%; }
-#palPanel .wopt i { background: var(--cur); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
-#palPanel .wopt.on { background: var(--pal-hi); box-shadow: none; }
+/* 太さ: 見本の丸・スライダー・数字 */
+#palPanel .widths { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+:root:not([data-group="pens"]) #palPanel .widths { display: none; }
+#palPanel .wprev { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
+#palPanel .wprev i { display: block; width: var(--wd, 6px); height: var(--wd, 6px); border-radius: 50%; background: var(--cur); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+#widthRange {
+  -webkit-appearance: none; appearance: none; width: 170px; height: 36px; margin: 0; background: transparent;
+  touch-action: none; cursor: pointer;
+}
+#widthRange::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--pal-line); background: linear-gradient(90deg, color-mix(in srgb, var(--pal-text) 12%, transparent), color-mix(in srgb, var(--pal-text) 35%, transparent)); }
+#widthRange::-moz-range-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--pal-text) 25%, transparent); }
+#widthRange::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 3px var(--cur), 0 2px 6px rgba(0,0,0,.3);
+}
+#widthRange::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--cur); }
+#widthVal { min-width: 30px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--pal-text); text-align: right; }
 #palPanel .esize.on { background: var(--pal-chip); color: var(--pal-chip-text); }
 #palPanel .pbtn.on#shapeBtn { background: var(--pal-chip); color: var(--pal-chip-text); }
 .ptext {
@@ -575,7 +575,7 @@ header { position: relative; z-index: 10; background: var(--bg); }
 }
 #lens.on { opacity: 1; }
 .slide-hot svg, .slide-hot i { transform: scale(1.12); transition: transform .15s; }
-.topbar .tools, #palSlots, #palPanel .widths, #palPanel .esize, #colorPop .color-grid { touch-action: none; }
+.topbar .tools, #palSlots, #palPanel .esize, #colorPop .color-grid { touch-action: none; }
 
 /* ---------- ホーム画面（PDFを選ぶ） ---------- */
 #home {
@@ -584,7 +584,7 @@ header { position: relative; z-index: 10; background: var(--bg); }
   padding: calc(14px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
   box-sizing: border-box;
 }
-.home-on #palette, .home-on #pager { display: none; }
+.home-on #pager { display: none; }
 #homeMenu { z-index: 34; max-width: min(340px, calc(100vw - 16px)); }
 #homeMenu .item.danger { color: #d64541; }
 .h-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1100px; margin: 0 auto 10px; min-height: 44px; }

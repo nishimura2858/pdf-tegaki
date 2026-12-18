@@ -1,6 +1,6 @@
 /* 道具のボタン（上の藍色のバー）、設定のパレット、ポップアップ
    - ボールペン・えんぴつ・マーカーは、それぞれ「よく使う4色」と太さを覚える（この端末に保存）
-   - 色・太さ・図形・消しゴムの大きさは、動かせるパレットで選ぶ
+   - 色・太さ・図形・消しゴムの大きさは、使っている道具のボタンをもう一度タップして出る設定で選ぶ（palette.js）
    - 選んでいる色をもう一度タップすると、その枠の色を選び直せる（GoodNotesと同じ） */
 (function () {
   'use strict';
@@ -22,7 +22,7 @@
       if (PENS[k]) {
         var c = saved[k];
         if (c && Array.isArray(c.slots) && c.slots.length === 4 && c.slots.every(function (x) { return /^#[0-9a-f]{6}$/i.test(x); }))
-          cfg[k] = { slots: c.slots, sel: Math.min(3, Math.max(0, c.sel | 0)), w: +c.w || 4 };
+          cfg[k] = { slots: c.slots, sel: Math.min(3, Math.max(0, c.sel | 0)), w: Math.min(30, Math.max(0.5, +c.w || 4)) };
       } else cfg[k] = saved[k];
     });
   } catch (e) {}
@@ -53,15 +53,13 @@
       $('palSlots').innerHTML = slotsHtml(c);
       root.style.setProperty('--cur', S.color);
       root.style.setProperty('--curd', Math.round(3 + S.width * 2) + 'px');
-      document.querySelectorAll('[data-width]').forEach(function (x) { x.classList.toggle('on', +x.dataset.width === S.width); });
+      if (App.palette) App.palette.syncWidth();
     }
     $('shapeBtn').classList.toggle('on', !!cfg.shape);
     document.querySelectorAll('[data-esize]').forEach(function (x) { x.classList.toggle('on', +x.dataset.esize === S.eraser); });
     document.querySelectorAll('[data-pick]').forEach(function (x) {
       x.classList.toggle('on', !!c && x.dataset.pick.toLowerCase() === S.color.toLowerCase());
     });
-    var icon = document.querySelector('.topbar [data-tool="' + t + '"] svg');
-    if (icon) $('palIcon').innerHTML = icon.outerHTML;
     cfg.tool = t;
     save();
   }
@@ -119,7 +117,12 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = b.dataset, c = penCfg();
-    if (d.tool) { setTool(d.tool); return; }
+    if (d.tool) {
+      // 使っている道具をもう一度タップすると、色・太さなどの設定を開く（閉じる）
+      if (d.tool === S.tool && S.hasFile && App.palette) { App.palette.toggle(b); return; }
+      if (App.palette && App.palette.isOpen()) { setTool(d.tool); App.palette.toggle(b); return; }
+      setTool(d.tool); return;
+    }
     if (d.slot !== undefined) {
       if (!c) return;
       var i = +d.slot;
@@ -129,10 +132,6 @@
     if (d.pick) {
       if (c) { c.slots[c.sel] = d.pick; apply(); sync(); }
       setTimeout(closePops, 140); return;
-    }
-    if (d.width) {
-      if (c) { c.w = +d.width; apply(); sync(); }
-      return;
     }
     if (d.esize) { cfg.eraser = +d.esize; apply(); sync(); return; }
     if (d.fling !== undefined) {
@@ -197,7 +196,8 @@
     closePops();
     document.body.classList.toggle('focus', on);
     if (S.hasFile) App.renderPage(); // 紙の大きさを、広くなった（狭くなった）場所に合わせ直す
-    window.dispatchEvent(new Event('resize')); // パレットの位置も合わせ直す
+    if (App.palette) App.palette.close();
+    window.dispatchEvent(new Event('resize'));
     if (on) { placeBar(); App.setStatus('集中モード：右上のバーは指で動かせます。いちばん端のボタンで元に戻ります'); }
   }
 
@@ -319,7 +319,14 @@
   $('verText').textContent = 'バージョン ' + (vm ? vm[1] : '?');
 
   App.on('open', function () { closePops(); });
-  App.toolbar = { setTool: setTool, closePops: closePops, showPop: showPop };
+  // 太さのスライダー（palette.js）から。動かしている間は何度も来るので、保存だけして画面は最小限に
+  function setWidth(w) {
+    var c = penCfg(); if (!c) return;
+    c.w = Math.min(30, Math.max(0.5, +w || 4)); apply();
+    document.documentElement.style.setProperty('--curd', Math.round(3 + S.width * 2) + 'px');
+    save();
+  }
+  App.toolbar = { setTool: setTool, setWidth: setWidth, closePops: closePops, showPop: showPop };
   S.tool = cfg.tool;
   apply(); sync();
 })();

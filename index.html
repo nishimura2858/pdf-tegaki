@@ -13,11 +13,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=96">
+<link rel="stylesheet" href="css/app.css?v=97">
 </head>
 <body class="home-on">
 <header>
-  <!-- 藍色のバー（道具）。色・太さなどの設定は、動かせるパレットで選ぶ -->
+  <!-- 藍色のバー（道具）。色・太さなどの設定は、使っている道具をもう一度タップして選ぶ -->
   <div class="topbar">
     <div class="side left">
       <button class="btn icon" id="sideBtn" title="ページ一覧" aria-label="ページ一覧"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M5.6 8.5h1.2M5.6 12h1.2M5.6 15.5h1.2"/></svg></button>
@@ -76,7 +76,7 @@
     </div>
     <div id="hint">
       <strong>左上のフォルダのボタンからPDFを選ぶと、Apple Pencilで書き込めます</strong>
-      <span>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</span>
+      <span>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>使っている道具のボタン（ペンなど）をもう一度タップすると、色・太さなどを選べます（太さはスライダーで自由に変えられます）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</span>
     </div>
   </div>
   <div id="pull"><span class="ic"></span><span class="tx" id="pullText"></span></div>
@@ -119,7 +119,7 @@
     <div class="h-grid" id="recentGrid"></div>
     <p class="h-empty" id="recentEmpty" hidden>まだありません。「ファイルアプリから開く」でPDFを選んでください</p>
   </section>
-  <details class="h-help"><summary>使い方</summary><p>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>左下の丸いボタンで、色・太さなどのパレットを開けます（ドラッグで移動）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</p></details>
+  <details class="h-help"><summary>使い方</summary><p>ファイルアプリの「Googleドライブ」からも選べます。<br>手書きはこのiPadとGoogleドライブに自動保存され、同じPDFを開くと復元されます。<br>Googleドライブから開いたPDFには、書き込みがPDFそのものにも反映されます（30分おきと、アプリを離れたとき）。<br>使っている道具のボタン（ペンなど）をもう一度タップすると、色・太さなどを選べます（太さはスライダーで自由に変えられます）。<br>指1本で左右に払うとページをめくれます（拡大しているときは、紙の端までスクロールしてからもう一度払う。横向きにすると見開き）。2回タップで拡大／元の大きさ。指2本のピンチで拡大縮小もできます。</p></details>
 </div>
 
 <!-- ポップアップ（ボタンの下にふわっと出る） -->
@@ -174,9 +174,8 @@
   <div id="searchResults"></div>
 </div>
 
-<!-- 動かせる道具パレット（丸いボタンをタップすると開く・ドラッグで移動） -->
+<!-- 道具の設定（使っている道具のボタンをもう一度タップすると、そのボタンのそばに開く） -->
 <div id="palette">
-  <button id="palBubble" aria-label="道具パレット" aria-expanded="false"><span id="palIcon"></span></button>
   <div id="palPanel">
     <button class="pbtn" id="palUndo" title="元に戻す" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="pbtn" id="palRedo" title="やり直す" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -185,11 +184,9 @@
     <div class="slots g-pens" id="palSlots"></div>
     <span class="psep g-pens"></span>
     <div class="widths g-pens">
-      <button class="wopt" data-width="1.5" aria-label="極細"><i style="--d:5px"></i></button>
-      <button class="wopt" data-width="2.5" aria-label="細い"><i style="--d:8px"></i></button>
-      <button class="wopt" data-width="4" aria-label="ふつう"><i style="--d:11px"></i></button>
-      <button class="wopt" data-width="6" aria-label="太い"><i style="--d:15px"></i></button>
-      <button class="wopt" data-width="9" aria-label="極太"><i style="--d:20px"></i></button>
+      <span class="wprev" aria-hidden="true"><i></i></span>
+      <input type="range" id="widthRange" min="0" max="1000" step="1" aria-label="ペンの太さ">
+      <output id="widthVal" for="widthRange">4.0</output>
     </div>
     <span class="psep g-shape"></span>
     <button class="pbtn g-shape" id="shapeBtn" title="図形（手書きをきれいな図形に直す）" aria-label="図形"><svg viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><rect x="11" y="3.5" width="8" height="8" rx="1"/><path d="M16 13.5l4 6.5h-8z"/></svg></button>
@@ -299,28 +296,28 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=96"></script>
-<script src="js/app.js?v=96"></script>
-<script src="js/shapes.js?v=96"></script>
-<script src="js/toolbar.js?v=96"></script>
-<script src="js/lasso.js?v=96"></script>
-<script src="js/pages.js?v=96"></script>
-<script src="js/google-auth.js?v=96"></script>
-<script src="js/drive.js?v=96"></script>
-<script src="js/drive-sync.js?v=96"></script>
+<script src="js/config.js?v=97"></script>
+<script src="js/app.js?v=97"></script>
+<script src="js/shapes.js?v=97"></script>
+<script src="js/toolbar.js?v=97"></script>
+<script src="js/lasso.js?v=97"></script>
+<script src="js/pages.js?v=97"></script>
+<script src="js/google-auth.js?v=97"></script>
+<script src="js/drive.js?v=97"></script>
+<script src="js/drive-sync.js?v=97"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=96"></script>
-<script src="js/carry.js?v=96"></script>
-<script src="js/pdf-open.js?v=96"></script>
-<script src="js/inbox.js?v=96"></script>
-<script src="js/templates.js?v=96"></script>
-<script src="js/newnote.js?v=96"></script>
-<script src="js/settings.js?v=96"></script>
-<script src="js/squeeze.js?v=96"></script>
-<script src="js/pdf-write.js?v=96"></script>
-<script src="js/share.js?v=96"></script>
-<script src="js/palette.js?v=96"></script>
-<script src="js/slide.js?v=96"></script>
+<script src="js/home.js?v=97"></script>
+<script src="js/carry.js?v=97"></script>
+<script src="js/pdf-open.js?v=97"></script>
+<script src="js/inbox.js?v=97"></script>
+<script src="js/templates.js?v=97"></script>
+<script src="js/newnote.js?v=97"></script>
+<script src="js/settings.js?v=97"></script>
+<script src="js/squeeze.js?v=97"></script>
+<script src="js/pdf-write.js?v=97"></script>
+<script src="js/share.js?v=97"></script>
+<script src="js/palette.js?v=97"></script>
+<script src="js/slide.js?v=97"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す
