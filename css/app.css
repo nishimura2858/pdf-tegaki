@@ -510,14 +510,26 @@ header { position: relative; z-index: 10; background: var(--bg); }
 #palPanel .wopt.on b { opacity: 1; }
 #palPanel .wother { width: auto; min-width: 48px; padding-left: 6px; padding-right: 6px; }
 #palPanel .wother i { width: var(--d, 6px); height: var(--d, 6px); }
-#palette:not(.w-more) #widthOther:not(.on) i { display: none; }
-#palette:not(.w-more) #widthOther:not(.on) { justify-content: center; }
+#widthOther:not(.on) i { display: none; }
+#widthOther:not(.on) { justify-content: center; }
+#palette.w-more #widthOther { background: var(--pal-hi); }
+/* 「その他」の印を押すと、その下に出る小さなバー（スライダー） */
+#palPanel .widths { position: relative; }
+.wpop {
+  display: none; position: absolute; right: -6px; top: calc(100% + 16px); z-index: 1;
+  align-items: center; gap: 6px; padding: 4px 14px 4px 6px; border-radius: 24px;
+  background: linear-gradient(160deg, var(--pal), var(--pal-2)); color: var(--pal-text);
+  box-shadow: 0 10px 26px rgba(52,44,34,.32);
+}
+#palette.wp-up .wpop { top: auto; bottom: calc(100% + 16px); }
+#palette.w-more .wpop { display: flex; animation: wpopIn .22s cubic-bezier(.2,1.35,.35,1); }
+@keyframes wpopIn { from { opacity: 0; transform: translateY(-6px) scale(.92); } to { opacity: 1; transform: none; } }
+#wPopVal { min-width: 30px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 /* スライダー（自前。ペンでも指でも、さわった所へすぐ動く） */
 .wslider {
-  display: none; position: relative; width: 190px; height: 40px; margin: 0 4px 0 6px; flex: none;
+  display: block; position: relative; width: 210px; height: 40px; flex: none;
   touch-action: none; cursor: pointer; --t: .5;
 }
-#palette.w-more .wslider { display: block; }
 .wslider::before {
   content: ""; position: absolute; left: 13px; right: 13px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px;
   background: color-mix(in srgb, var(--pal-text) 22%, transparent);

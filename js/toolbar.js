@@ -120,7 +120,7 @@
     if (d.tool) {
       // 使っている道具をもう一度タップすると、色・太さなどの設定を開く（閉じる）
       if (d.tool === S.tool && S.hasFile && App.palette) { App.palette.toggle(b); return; }
-      if (App.palette && App.palette.isOpen()) { setTool(d.tool); App.palette.toggle(b); return; }
+      if (App.palette) App.palette.close(); // 開いているときに別の道具を押したら、持ちかえて閉じる
       setTool(d.tool); return;
     }
     if (d.slot !== undefined) {

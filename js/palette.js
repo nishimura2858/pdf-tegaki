@@ -2,7 +2,7 @@
    - 浮かぶ丸いボタンはやめた（道具の切り替えは Apple Pencil のダブルタップ・スクイーズでできるので）
    - 使っている道具のボタン（上のバー・集中モードのバー）をもう一度タップすると、そのボタンのそばに開く
    - もう一度タップする・外をさわる（ペンで書き始めたときも）と閉じる
-   - 太さは よく使う4つ（0.5 / 1.5 / 3.0 / 5.0）と「その他」。「その他」を押すとスライダーが出て、0.5〜30 を自由に選べる
+   - 太さは よく使う4つ（0.5 / 1.5 / 3.0 / 5.0）と「その他」の印。印を押すと、その下に小さなバーが出て、スライダーで 0.5〜30 を自由に選べる
      （スライダーは自前。ペンでも指でも、さわった所へすぐ動く。細いほうを細かく動かせるように目盛りは指数）
    色・太さの切り替えそのものは toolbar.js が担当 */
 (function () {
@@ -25,16 +25,16 @@
     expanded = v;
     pal.classList.toggle('w-more', v);
     other.setAttribute('aria-expanded', String(v));
-    place();
   }
   function showWidth(w) {
     var preset = isPreset(w);
     document.querySelectorAll('#palette [data-width]').forEach(function (x) { x.classList.toggle('on', Math.abs(+x.dataset.width - w) < 0.01); });
-    other.classList.toggle('on', !preset || expanded);
+    other.classList.toggle('on', !preset);
     otherVal.textContent = preset ? 'その他' : fmt(w);
-    other.style.setProperty('--d', Math.max(2, Math.min(18, w * 1.6)) + 'px');
+    other.style.setProperty('--d', Math.min(18, 2 + w * 1.8) + 'px');
     slider.style.setProperty('--t', toT(w));
     slider.setAttribute('aria-valuenow', fmt(w));
+    $('wPopVal').textContent = fmt(w);
   }
   function syncWidth() { showWidth(S.width); }
 
@@ -81,21 +81,21 @@
     }
     x = Math.max(8, Math.min(W - w - 8, x));
     y = Math.max(8, Math.min(H - h - 8, y));
+    // スライダーのバーは、ふつうは設定の下に。下に入りきらないときは上に出す
+    pal.classList.toggle('wp-up', y + h + 70 > H);
     pal.style.left = Math.round(x) + 'px'; pal.style.top = Math.round(y) + 'px';
   }
   function open(b) {
     anchor = b;
-    // いま「その他」の太さを使っているときは、最初からスライダーを出しておく
-    expanded = !!penTool() && !isPreset(S.width);
-    pal.classList.toggle('w-more', expanded);
+    setExpanded(false); // スライダーのバーは、「その他」の印を押したときだけ出す
     syncWidth();
     pal.classList.add('open');
     place();
   }
-  function penTool() { return /^(pen|pencil|highlighter)$/.test(S.tool); }
   function close() {
     if (!pal.classList.contains('open')) return;
     pal.classList.remove('open');
+    setExpanded(false);
     anchor = null;
   }
   function toggle(b) {
@@ -104,13 +104,23 @@
   }
   function isOpen() { return pal.classList.contains('open'); }
 
-  // 外をさわったら（ペンでも指でも）閉じる。さわった所の動き（書く・スクロールなど）はそのまま
-  // 道具のボタンをさわったときは、ボタンのほうで開け閉めを決める
-  document.addEventListener('pointerdown', function (e) {
-    if (!isOpen() || pal.contains(e.target)) return;
-    if (e.target.closest && e.target.closest('[data-tool]')) return;
+  // 外をさわったら（ペンでも指でも、紙でもバーでも）閉じる。さわった所の動き（書く・スクロールなど）はそのまま
+  // 道具のボタンをさわったときは、ボタンのほうで開け閉めを決める（使っている道具なら閉じる、別の道具なら持ちかえて閉じる）
+  function outside(e) {
+    if (!isOpen()) return;
+    var t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    if (!t || pal.contains(t)) return;
+    if (t.closest('button[data-tool]')) return; // （<html> にも data-tool が付いているので、ボタンに限る）
     close();
-  }, true);
+  }
+  // 念のため、ポインターとタッチの両方で見張る（iPadで片方しか届かないときがあっても閉じるように）
+  window.addEventListener('pointerdown', outside, true);
+  window.addEventListener('touchstart', outside, { capture: true, passive: true });
+  window.addEventListener('mousedown', outside, true);
+  // 紙をスクロール・ページをめくったときも閉じる
+  var stageEl = document.getElementById('stage');
+  if (stageEl) stageEl.addEventListener('scroll', function () { if (isOpen() && !sd) close(); }, { passive: true });
+  App.on('page', close);
   pal.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   // 道具が変わったら（Apple Pencil での切り替えも）: 開いていれば、新しい道具のボタンのそばに移す
@@ -118,7 +128,7 @@
     if (!isOpen()) return;
     setTimeout(function () {
       var b = document.querySelector((document.body.classList.contains('focus') ? '#focusBar' : '.topbar') + ' [data-tool="' + S.tool + '"]');
-      if (b && b.offsetWidth) { open(b); } else close();
+      if (b && b.offsetWidth) { anchor = b; syncWidth(); place(); } else close();
     }, 0);
   });
   App.on('open', close);
