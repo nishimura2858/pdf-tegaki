@@ -330,7 +330,16 @@
     document.documentElement.style.setProperty('--curd', Math.round(3 + S.width * 2) + 'px');
     save();
   }
-  App.toolbar = { setTool: setTool, setWidth: setWidth, closePops: closePops, showPop: showPop };
+  // スクイーズのパレット（squeeze.js）から: いまの道具の色・太さを読む／選ぶ
+  function info() {
+    var c = penCfg();
+    return { tool: S.tool, pen: c ? { slots: c.slots.slice(), sel: c.sel, w: c.w } : null, eraser: S.eraser };
+  }
+  function setSlot(i) { var c = penCfg(); if (!c) return; c.sel = Math.max(0, Math.min(3, i | 0)); apply(); sync(); }
+  function pickWidth(w) { var c = penCfg(); if (!c) return; c.w = Math.min(30, Math.max(0.5, +w || 4)); apply(); sync(); }
+  function setEraser(n) { cfg.eraser = +n || 14; apply(); sync(); }
+  App.toolbar = { setTool: setTool, setWidth: setWidth, closePops: closePops, showPop: showPop,
+    info: info, setSlot: setSlot, pickWidth: pickWidth, setEraser: setEraser };
   S.tool = cfg.tool;
   apply(); sync();
 })();

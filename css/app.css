@@ -900,3 +900,55 @@ header { position: relative; z-index: 10; background: var(--bg); }
 .sq-how { margin: 4px 8px 6px; padding-left: 22px; font-size: 13.5px; line-height: 1.6; }
 .sq-how li + li { margin-top: 4px; }
 .sq-note { margin: 8px 12px 12px; font-size: 12.5px; color: var(--muted); }
+
+/* ---------- スクイーズで出る道具のパレット（GoodNotes のように、ペン先の近くに） ---------- */
+#sqPal {
+  position: fixed; left: 0; top: 0; z-index: 34;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 22px;
+  background: rgba(255,255,255,.88); color: #2b2f36;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 14px 34px rgba(30,24,16,.28);
+  opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.8);
+  transition: opacity .14s ease, transform .18s ease, visibility 0s .18s;
+  touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+}
+#sqPal.open {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
+  transition: opacity .16s ease, transform .3s cubic-bezier(.2,1.4,.35,1), visibility 0s;
+}
+body:not(.has-file) #sqPal, .home-on #sqPal { display: none; }
+#sqPal .sp-tools, #sqPal .sp-sub { display: flex; align-items: center; gap: 2px; }
+#sqPal .sp-sub { padding: 4px 4px 2px; border-top: 1px solid rgba(0,0,0,.07); }
+#sqPal .sp-sub[hidden] { display: none; }
+#sqPal button {
+  border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; touch-action: manipulation;
+  display: inline-flex; align-items: center; justify-content: center; transition: background .15s, transform .12s;
+}
+#sqPal button:active { transform: scale(.9); }
+#sqPal .sp-tool { width: 46px; height: 46px; border-radius: 15px; }
+#sqPal .sp-tool svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sqPal .sp-tool svg .fill { fill: currentColor; stroke: none; }
+#sqPal .sp-tool svg .tip { stroke: var(--cur); stroke-width: 2.6; }
+#sqPal .sp-tool.on { background: var(--accent); color: #fff; }
+#sqPal .sp-tool.on svg .tip { stroke: #fff; }
+#sqPal .sp-color { width: 34px; height: 34px; border-radius: 50%; }
+#sqPal .sp-color::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+#sqPal .sp-color.on::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+#sqPal .sp-width, #sqPal .sp-esize { width: 34px; height: 34px; border-radius: 50%; }
+#sqPal .sp-width i { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: var(--c); }
+#sqPal .sp-esize i { display: block; width: var(--d); height: var(--d); border-radius: 50%; border: 1.6px solid currentColor; box-sizing: border-box; }
+#sqPal .sp-width.on, #sqPal .sp-esize.on { background: rgba(0,0,0,.09); }
+#sqPal .sp-sep { width: 1px; height: 22px; background: rgba(0,0,0,.12); margin: 0 4px; }
+
+/* 設定: スクイーズしたら（次の道具へ／パレット） */
+.sq-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 6px; }
+.sq-mode button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left;
+  border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px;
+  font: inherit; color: var(--text); cursor: pointer; touch-action: manipulation;
+}
+.sq-mode button b { font-size: 14.5px; }
+.sq-mode button small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.sq-mode button.on { border-color: var(--accent); background: var(--sel); }
+.sq-mode button.on b { color: var(--accent); }
+.sq-palmode .sq-nextonly { display: none; }
