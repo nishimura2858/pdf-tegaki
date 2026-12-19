@@ -65,21 +65,36 @@
   slider.addEventListener('pointerup', sEnd);
   slider.addEventListener('pointercancel', sEnd);
 
+  // 置き場所: いつも紙の上の真ん中（押したボタンの位置にはよらない）
+  //  - 道具のバーが上にあるとき: バーのすぐ下の真ん中
+  //  - 横向きでバーが左に縦に並んでいるとき: バーより右の、いちばん上の真ん中
+  //  - 集中モード: 画面のいちばん上の真ん中（小さなバーが上にあれば、その下）
+  // 画面の上の、時計などが出る部分の高さ（env() は JS から直接読めないので、見えない箱で測る）
+  var probe = null;
+  function safeTop() {
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
+      document.body.appendChild(probe);
+    }
+    return probe.offsetHeight || 0;
+  }
   function place() {
     if (!anchor) return;
-    var r = anchor.getBoundingClientRect(), w = pal.offsetWidth, h = pal.offsetHeight;
-    var W = window.innerWidth, H = window.innerHeight, x, y;
-    var bar = anchor.closest('.topbar, #focusBar');
-    var vert = bar && bar.offsetHeight > bar.offsetWidth * 1.5;
-    if (vert) {
-      // 縦に並んだバー: 入りきる側（ふつうは右）に、ボタンの高さに合わせて出す
-      x = r.right + 12 + w <= W - 8 ? r.right + 12 : r.left - 12 - w;
-      y = r.top + r.height / 2 - h / 2;
+    var w = pal.offsetWidth, h = pal.offsetHeight;
+    var W = window.innerWidth, H = window.innerHeight, x0 = 0, y = 10;
+    var sat = safeTop();
+    if (document.body.classList.contains('focus')) {
+      y = 10 + sat;
+      var fr = document.getElementById('focusBar').getBoundingClientRect();
+      if (fr.height && fr.top < y + h && fr.bottom > 0 && fr.width > fr.height) y = Math.max(y, fr.bottom + 10);
     } else {
-      x = r.left + r.width / 2 - w / 2;
-      y = r.bottom + 12 + h <= H - 8 ? r.bottom + 12 : r.top - 12 - h;
+      var hr = document.querySelector('header').getBoundingClientRect();
+      if (hr.height > hr.width * 2) { x0 = hr.right; y = 10 + sat; } // 左に縦のバー
+      else y = hr.bottom + 10;
     }
-    x = Math.max(8, Math.min(W - w - 8, x));
+    var x = x0 + (W - x0) / 2 - w / 2;
+    x = Math.max(x0 + 8, Math.min(W - w - 8, x));
     y = Math.max(8, Math.min(H - h - 8, y));
     // スライダーのバーは、ふつうは設定の下に。下に入りきらないときは上に出す
     pal.classList.toggle('wp-up', y + h + 70 > H);
@@ -121,6 +136,7 @@
   var stageEl = document.getElementById('stage');
   if (stageEl) stageEl.addEventListener('scroll', function () { if (isOpen() && !sd) close(); }, { passive: true });
   App.on('page', close);
+  App.on('inkdown', close); // 紙にさわったら（ペンでも指でも）必ず閉じる
   pal.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   // 道具が変わったら（Apple Pencil での切り替えも）: 開いていれば、新しい道具のボタンのそばに移す

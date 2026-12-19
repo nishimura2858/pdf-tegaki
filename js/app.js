@@ -1887,6 +1887,7 @@
   function onInkDown(e) {
     if (!S.hasFile) return;
     e.preventDefault();
+    emit('inkdown'); // 道具の設定などを閉じる知らせ（palette.js）
     stopFling();
     finishSpring(); // ピンチの戻りの途中なら、戻し終えてから
     dropStaleDrawing(e);
