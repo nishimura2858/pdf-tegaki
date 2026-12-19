@@ -496,23 +496,42 @@ header { position: relative; z-index: 10; background: var(--bg); }
 :root:not([data-group="eraser"]) .g-eraser,
 :root:not([data-group="lasso"]) .g-lasso,
 :root:not([data-group="laser"]) .g-laser { display: none; }
-/* 太さ: 見本の丸・スライダー・数字 */
-#palPanel .widths { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+/* 太さ: よく使う4つ＋その他（押すとスライダーが出る） */
+#palPanel .widths { display: flex; align-items: center; gap: 2px; }
 :root:not([data-group="pens"]) #palPanel .widths { display: none; }
-#palPanel .wprev { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
-#palPanel .wprev i { display: block; width: var(--wd, 6px); height: var(--wd, 6px); border-radius: 50%; background: var(--cur); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
-#widthRange {
-  -webkit-appearance: none; appearance: none; width: 170px; height: 36px; margin: 0; background: transparent;
-  touch-action: none; cursor: pointer;
+#palPanel .wopt {
+  width: 42px; height: 46px; border: 0; padding: 4px 0 3px; border-radius: 14px; cursor: pointer;
+  background: transparent; color: var(--pal-text); touch-action: manipulation;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: space-between;
 }
-#widthRange::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--pal-line); background: linear-gradient(90deg, color-mix(in srgb, var(--pal-text) 12%, transparent), color-mix(in srgb, var(--pal-text) 35%, transparent)); }
-#widthRange::-moz-range-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--pal-text) 25%, transparent); }
-#widthRange::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 0 3px var(--cur), 0 2px 6px rgba(0,0,0,.3);
+#palPanel .wopt i { display: block; width: var(--d); height: var(--d); margin: auto 0; border-radius: 50%; background: var(--cur); box-shadow: 0 0 0 1px rgba(255,255,255,.25); flex: none; }
+#palPanel .wopt b { font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; opacity: .8; }
+#palPanel .wopt.on { background: var(--pal-hi); box-shadow: inset 0 0 0 2px var(--cur); }
+#palPanel .wopt.on b { opacity: 1; }
+#palPanel .wother { width: auto; min-width: 48px; padding-left: 6px; padding-right: 6px; }
+#palPanel .wother i { width: var(--d, 6px); height: var(--d, 6px); }
+#palette:not(.w-more) #widthOther:not(.on) i { display: none; }
+#palette:not(.w-more) #widthOther:not(.on) { justify-content: center; }
+/* スライダー（自前。ペンでも指でも、さわった所へすぐ動く） */
+.wslider {
+  display: none; position: relative; width: 190px; height: 40px; margin: 0 4px 0 6px; flex: none;
+  touch-action: none; cursor: pointer; --t: .5;
 }
-#widthRange::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--cur); }
-#widthVal { min-width: 30px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--pal-text); text-align: right; }
+#palette.w-more .wslider { display: block; }
+.wslider::before {
+  content: ""; position: absolute; left: 13px; right: 13px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px;
+  background: color-mix(in srgb, var(--pal-text) 22%, transparent);
+}
+.wslider .wfill {
+  position: absolute; left: 13px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--cur);
+  width: calc((100% - 26px) * var(--t));
+}
+.wslider .wthumb {
+  position: absolute; top: 50%; left: calc(13px + (100% - 26px) * var(--t)); width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--cur), 0 2px 6px rgba(0,0,0,.3);
+  transition: transform .12s;
+}
+.wslider.drag .wthumb { transform: scale(1.15); }
 #palPanel .esize.on { background: var(--pal-chip); color: var(--pal-chip-text); }
 #palPanel .pbtn.on#shapeBtn { background: var(--pal-chip); color: var(--pal-chip-text); }
 .ptext {

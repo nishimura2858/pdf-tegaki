@@ -1,35 +1,69 @@
-/* 道具の設定（色・太さ・図形・消しゴムの大きさ・元に戻す）
+/* 道具の設定（色・太さ・図形・消しゴムの大きさ）
    - 浮かぶ丸いボタンはやめた（道具の切り替えは Apple Pencil のダブルタップ・スクイーズでできるので）
    - 使っている道具のボタン（上のバー・集中モードのバー）をもう一度タップすると、そのボタンのそばに開く
    - もう一度タップする・外をさわる（ペンで書き始めたときも）と閉じる
-   - 太さはスライダーで自由に変えられる（細いほうを細かく動かせるように、目盛りは指数で並べる）
+   - 太さは よく使う4つ（0.5 / 1.5 / 3.0 / 5.0）と「その他」。「その他」を押すとスライダーが出て、0.5〜30 を自由に選べる
+     （スライダーは自前。ペンでも指でも、さわった所へすぐ動く。細いほうを細かく動かせるように目盛りは指数）
    色・太さの切り替えそのものは toolbar.js が担当 */
 (function () {
   'use strict';
   var App = window.App, S = App.S;
-  var pal = document.getElementById('palette');
+  var $ = function (id) { return document.getElementById(id); };
+  var pal = $('palette');
   var anchor = null;
 
-  // 太さ: スライダー 0〜1000 ⇔ 0.5〜30（指数）
-  var WMIN = 0.5, WMAX = 30, RMAX = 1000;
-  function toWidth(r) { return Math.round(WMIN * Math.pow(WMAX / WMIN, r / RMAX) * 10) / 10; }
-  function toRange(w) { return Math.round(Math.log(Math.max(WMIN, Math.min(WMAX, w)) / WMIN) / Math.log(WMAX / WMIN) * RMAX); }
-  var range = document.getElementById('widthRange'), out = document.getElementById('widthVal');
+  var PRESETS = [0.5, 1.5, 3, 5];
+  var WMIN = 0.5, WMAX = 30;
+  function toWidth(t) { return Math.round(WMIN * Math.pow(WMAX / WMIN, t) * 10) / 10; }
+  function toT(w) { return Math.log(Math.max(WMIN, Math.min(WMAX, w)) / WMIN) / Math.log(WMAX / WMIN); }
+  function fmt(w) { return w < 10 ? w.toFixed(1) : String(Math.round(w)); }
+  function isPreset(w) { return PRESETS.some(function (p) { return Math.abs(p - w) < 0.01; }); }
+
+  var slider = $('wSlider'), other = $('widthOther'), otherVal = $('widthOtherVal');
+  var expanded = false;
+  function setExpanded(v) {
+    expanded = v;
+    pal.classList.toggle('w-more', v);
+    other.setAttribute('aria-expanded', String(v));
+    place();
+  }
   function showWidth(w) {
-    out.textContent = w < 10 ? w.toFixed(1) : String(Math.round(w));
-    // 見本の丸: 実際の太さに近い大きさ（大きすぎると枠からはみ出るので 26px まで）
-    pal.style.setProperty('--wd', Math.max(2, Math.min(26, w * 1.6)) + 'px');
+    var preset = isPreset(w);
+    document.querySelectorAll('#palette [data-width]').forEach(function (x) { x.classList.toggle('on', Math.abs(+x.dataset.width - w) < 0.01); });
+    other.classList.toggle('on', !preset || expanded);
+    otherVal.textContent = preset ? 'その他' : fmt(w);
+    other.style.setProperty('--d', Math.max(2, Math.min(18, w * 1.6)) + 'px');
+    slider.style.setProperty('--t', toT(w));
+    slider.setAttribute('aria-valuenow', fmt(w));
   }
-  function syncWidth() {
-    if (document.activeElement !== range) range.value = toRange(S.width);
-    showWidth(S.width);
-  }
-  range.addEventListener('input', function () {
-    var w = toWidth(+range.value);
-    showWidth(w);
+  function syncWidth() { showWidth(S.width); }
+
+  other.addEventListener('click', function () { setExpanded(!expanded); syncWidth(); });
+
+  // スライダー: さわった所へ動かし、そのまま滑らせて選ぶ
+  var sd = null;
+  function slideTo(e) {
+    var r = slider.getBoundingClientRect(), pad = 13;
+    var t = Math.max(0, Math.min(1, (e.clientX - r.left - pad) / Math.max(1, r.width - pad * 2)));
+    var w = toWidth(t);
     App.toolbar.setWidth(w);
+    showWidth(w);
+    slider.style.setProperty('--t', t); // 指の位置にぴったり（丸めた太さに引っぱられないように）
+  }
+  slider.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    sd = e.pointerId;
+    try { slider.setPointerCapture(e.pointerId); } catch (er) {}
+    slider.classList.add('drag');
+    slideTo(e);
   });
-  range.addEventListener('change', function () { range.blur(); });
+  slider.addEventListener('pointermove', function (e) { if (sd === e.pointerId) slideTo(e); });
+  function sEnd(e) {
+    if (sd !== e.pointerId) return;
+    sd = null; slider.classList.remove('drag'); syncWidth();
+  }
+  slider.addEventListener('pointerup', sEnd);
+  slider.addEventListener('pointercancel', sEnd);
 
   function place() {
     if (!anchor) return;
@@ -51,10 +85,14 @@
   }
   function open(b) {
     anchor = b;
+    // いま「その他」の太さを使っているときは、最初からスライダーを出しておく
+    expanded = !!penTool() && !isPreset(S.width);
+    pal.classList.toggle('w-more', expanded);
     syncWidth();
     pal.classList.add('open');
     place();
   }
+  function penTool() { return /^(pen|pencil|highlighter)$/.test(S.tool); }
   function close() {
     if (!pal.classList.contains('open')) return;
     pal.classList.remove('open');
@@ -73,24 +111,14 @@
     if (e.target.closest && e.target.closest('[data-tool]')) return;
     close();
   }, true);
-  // スライダーを動かしている間に、画面がスクロールしないように
-  pal.addEventListener('touchmove', function (e) { if (e.target !== range && e.cancelable) e.preventDefault(); }, { passive: false });
-
-  // 元に戻す・やり直す: 上のバーのボタンと同じ動き・同じ押せる／押せない状態（集中モードでも使えるように）
-  [['undo', 'palUndo'], ['redo', 'palRedo']].forEach(function (ids) {
-    var src = document.getElementById(ids[0]), b = document.getElementById(ids[1]);
-    b.addEventListener('click', function () { src.click(); });
-    function syncDis() { b.disabled = src.disabled; }
-    new MutationObserver(syncDis).observe(src, { attributes: true, attributeFilter: ['disabled'] });
-    syncDis();
-  });
+  pal.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   // 道具が変わったら（Apple Pencil での切り替えも）: 開いていれば、新しい道具のボタンのそばに移す
   App.on('tool', function () {
     if (!isOpen()) return;
     setTimeout(function () {
       var b = document.querySelector((document.body.classList.contains('focus') ? '#focusBar' : '.topbar') + ' [data-tool="' + S.tool + '"]');
-      if (b && b.offsetWidth) { anchor = b; syncWidth(); place(); } else close();
+      if (b && b.offsetWidth) { open(b); } else close();
     }, 0);
   });
   App.on('open', close);

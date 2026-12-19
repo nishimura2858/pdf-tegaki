@@ -11,9 +11,9 @@
 
   var cfg = {
     tool: 'pen', lastPen: 'pen', shape: false, eraser: 14,
-    pen: { slots: ['#1b2430', '#e53935', '#1e5fd6', '#f57c00'], sel: 1, w: 4 },
-    pencil: { slots: ['#1b2430', '#6b7280', '#e53935', '#1e5fd6'], sel: 0, w: 4 },
-    highlighter: { slots: ['#f2c500', '#8bc34a', '#ff8a80', '#4fc3f7'], sel: 0, w: 4 }
+    pen: { slots: ['#1b2430', '#e53935', '#1e5fd6', '#f57c00'], sel: 1, w: 1.5 },
+    pencil: { slots: ['#1b2430', '#6b7280', '#e53935', '#1e5fd6'], sel: 0, w: 1.5 },
+    highlighter: { slots: ['#f2c500', '#8bc34a', '#ff8a80', '#4fc3f7'], sel: 0, w: 5 }
   };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY));
@@ -132,6 +132,10 @@
     if (d.pick) {
       if (c) { c.slots[c.sel] = d.pick; apply(); sync(); }
       setTimeout(closePops, 140); return;
+    }
+    if (d.width) {
+      if (c) { c.w = +d.width; apply(); sync(); }
+      return;
     }
     if (d.esize) { cfg.eraser = +d.esize; apply(); sync(); return; }
     if (d.fling !== undefined) {
