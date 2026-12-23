@@ -349,7 +349,9 @@
     var x = vpCtx(pc, pcv);
     if (S.live) drawItem(x, S.live, pcv.W, pcv.H);
   }
-  function pcClear() { if (pcv) { vpCtx(pc, pcv); pcv = null; } }
+  // 書き終わったら隠す。隠さないと、拡大して書いた位置・大きさのまま残り、縮小したあとも紙の右や下に
+  // 見えない余白ができて、横に払ったときに、めくれずに紙が横へずれていた（v102）
+  function pcClear() { if (pcv) { vpCtx(pc, pcv); pcv = null; } pc.hidden = true; }
   // 拡大中のきめ細かい層
   function hiKey() { return S.key + ':' + S.page + ':' + Math.round(S.cssW) + 'x' + Math.round(S.cssH); }
   function hiPk() { return S.key + ':' + S.page + ':' + entry().src; }
