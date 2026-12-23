@@ -1012,6 +1012,7 @@
     S.undo = []; S.redo = []; S.cache = {}; S.dirty = {};
   }
   var imgJson = { key: '', text: '' };
+  function saveFailed(e) { console.error(e); setStatus('この端末への保存に失敗しました（端末の空きが足りない可能性があります）'); }
   // quiet === true のときは「変更あり」を外部（Drive同期）に知らせない（Driveから読み込んだ直後の保存など）
   function doSave(quiet) {
     saveTimer = null;
@@ -1033,10 +1034,12 @@
         extra += ',"images":' + imgJson.text;
       }
       var data = '{"version":1,"pdf":' + JSON.stringify(S.name) + extra + ',"pages":{' + parts.join(',') + '}}';
-      localStorage.setItem(S.key, data);
-      dbg('自動保存 ' + Math.round(performance.now() - t0) + 'ms（' + Math.round(data.length / 1024) + 'KB）');
-      setStatus('自動保存しました');
-    } catch (e) { setStatus('この端末への保存に失敗しました（容量がいっぱいの可能性があります）'); }
+      // 保存場所は strokes-store.js（IndexedDB）
+      Strokes.set(S.key, data).then(function () {
+        dbg('自動保存 ' + Math.round(performance.now() - t0) + 'ms（' + Math.round(data.length / 1024) + 'KB）');
+        setStatus('自動保存しました');
+      }, saveFailed);
+    } catch (e) { saveFailed(e); }
     if (quiet !== true && hooks.saved) hooks.saved(S.key);
   }
   function scheduleSave(page) {
@@ -1048,29 +1051,36 @@
     }, 3000);
   }
   function flushSave() { if (saveTimer) { clearTimeout(saveTimer); doSave(); } }
-  window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
-  function loadSaved() {
+  function leave() { flushSave(); Strokes.journal(); }
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
+  function loadSaved(raw) {
+    S.restored = false; // この端末に、このファイルの手書きの記録があったか（drive-sync.js が使う）
     applyData({ pages: {}, layout: null, images: {} });
     try {
-      var raw = localStorage.getItem(S.key);
       if (raw) {
         var res = parseData(JSON.parse(raw));
-        if (res) { applyData(res); setStatus('保存済みの手書きを復元しました'); return; }
+        if (res) { applyData(res); S.restored = true; setStatus('保存済みの手書きを復元しました'); return; }
       }
     } catch (e) {}
     setStatus('手書きは自動保存されます');
   }
 
   /* ---------- ファイルを開く ---------- */
-  function openDoc(doc, name, key) {
+  // 手書きを読めなかったときは、開かずに失敗にする（空のまま開いて、上書きしてしまわないように）
+  var openTok = 0;
+  async function openDoc(doc, name, key) {
+    var tok = ++openTok;
+    var raw = await Strokes.get(key);
+    if (tok !== openTok) return; // 待っている間に、別のファイルを開いた
     flushSave(); // 前のファイルの未保存分を、切り替える前に保存する
+    raw = Strokes.pending(key) || raw; // 同じファイルを開き直したとき: いま保存した分が新しい
     if (spring) { clearTimeout(spring.timer); spring = null; flow.style.transition = ''; clearPinchStyle(); } // 前のノートのピンチの戻りは捨てる
     S.pdf = doc; S.hasFile = true; S.name = name; S.key = key;
     S.page = 1; S.zoom = 1; S.live = null;
     sizes = {}; baseCache = {}; baseList = []; quick = {}; quickList = []; stTok++; setStill(null); upTok++; upHold = true; setUp(null); upHold = false; // 前のファイルの絵は使わない
     loadShift();
-    loadSaved();
+    loadSaved(raw);
     $('hint').style.display = 'none'; wrap.style.display = 'block';
     $('pager').hidden = false;
     document.body.classList.add('has-file');
@@ -2170,7 +2180,14 @@
     setShift: setShift, setVert: setVert, setFling: setFling, flingLevel: function () { return flingLv; },
     setScrub: setScrub, scrubOn: function () { return scrubOn; },
     pageEntry: entry, paperLines: paperLines, openJson: openJson, liveCtx: lctx, liveCanvas: lc, wrap: wrap, stage: stage,
-    blank: function () { openDoc(null, '白紙', 'strokes:__blank__'); },
+    blank: function () {
+      openDoc(null, '白紙', 'strokes:__blank__').catch(function (e) { console.error(e); setStatus('白紙を開けませんでした。もう一度お試しください'); });
+    },
+    // 受け取ったデータが、いまの手書きと同じ内容か
+    sameAs: function (obj) {
+      var a = parseData(obj), b = parseData(exportData());
+      return !!a && JSON.stringify([a.pages, a.layout]) === JSON.stringify([b.pages, b.layout]);
+    },
     currentKey: function () { return S.hasFile ? S.key : ''; },
     hasStrokes: function () { for (var k in S.strokes) if (S.strokes[k].length) return true; return false; },
     exportJson: function () { return JSON.stringify(exportData()); },

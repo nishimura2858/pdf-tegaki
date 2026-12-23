@@ -2,7 +2,7 @@
    - Wordを直してPDFを作り直すと、PDFの中身が変わるので、手書きは別の資料として扱われる
    - そこで、手書きがまだない新しいPDFを開いたとき、同じ名前のPDFに書いた手書きを探して、
      「前の版の手書きを引き継ぎますか？」と聞く（同じ名前の別の資料もあり得るので、勝手には乗せない）
-   - 探す場所: この端末（localStorage の strokes:pdf:<識別子>）と、Driveの「PDF手書きデータ」（○○.strokes.json）
+   - 探す場所: この端末（strokes-store.js の strokes:pdf:<識別子>）と、Driveの「PDF手書きデータ」（○○.strokes.json）
    - 位置は前の版のまま。ページが減ったときも、なくなったページの手書きは消さずにデータに残す
    - 「いいえ」を選んだら、その版ではもう聞かない（localStorage「carry:no:<識別子>」） */
 (function () {
@@ -26,11 +26,12 @@
     try {
       (await PdfOpen.recentIndex()).forEach(function (x) { times[x.id] = x.at || 0; });
     } catch (e) {}
-    var best = null;
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i), m = /^strokes:pdf:([0-9a-f]{64})$/.exec(k || '');
+    var best = null, keys = await Strokes.keys();
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], m = /^strokes:pdf:([0-9a-f]{64})$/.exec(k || '');
       if (!m || m[1] === sha) continue;
-      var d = readJson(k);
+      var d = null;
+      try { d = JSON.parse(await Strokes.get(k)); } catch (e) {}
       if (!d || base(d.pdf) !== base(name) || !hasPages(d)) continue;
       var meta = readJson('sync:' + m[1]) || {};
       var at = Math.max(times[m[1]] || 0, meta.dirtyAt || 0);
@@ -89,7 +90,7 @@
   async function check(sha, name, max) {
     var key = 'strokes:pdf:' + sha;
     try {
-      if (localStorage.getItem('carry:no:' + sha) || localStorage.getItem(key)) return;
+      if (localStorage.getItem('carry:no:' + sha) || await Strokes.get(key)) return;
       var found = await findLocal(sha, name);
       if (window.GAuth && GAuth.hasToken()) {
         try {

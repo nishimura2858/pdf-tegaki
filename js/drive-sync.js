@@ -4,7 +4,9 @@
    - PDFとは、PDFの中身から作った識別子（SHA-256）で結びつける
    - この端末への保存はこれまでどおりすぐ行い、Driveへは書き終えて約10秒後と、アプリを閉じたときに送る
    - 開いたときにDrive側が新しければ読み込む。両方で書き換えていたら、どちらを残すか聞く
-   この端末での同期の記録: localStorage「sync:<PDFの識別子>」= { fileId, version, md5, dirty, dirtyAt }
+   この端末での同期の記録: localStorage「sync:<PDFの識別子>」= { fileId, version, md5, sum, dirty, dirtyAt }
+   - sum: 最後に同期したときの、この端末の手書きの指紋。開いたときの手書きがこれと違えば、この端末への保存に
+     失敗して古いまま残っているおそれがあるので、Driveの中身と見比べる（v103）
    - 別の端末で書き換えられたかは、中身の指紋（MD5）で比べる。Driveの version は、中身が同じでも
      Drive側の都合で増えることがあり、「別の端末でも書き換えられています」が誤って出ていた（2026-11-05） */
 (function () {
@@ -18,7 +20,16 @@
 
   function readMeta(id) { try { return JSON.parse(localStorage.getItem('sync:' + id)) || {}; } catch (e) { return {}; } }
   function writeMeta(id, m) { try { localStorage.setItem('sync:' + id, JSON.stringify(m)); } catch (e) {} }
-  function keepBackup(id, json) { try { localStorage.setItem('strokes:backup:' + id, json); } catch (e) {} }
+  function keepBackup(id, json) { return Strokes.set('strokes:backup:' + id, json).catch(function (e) { console.error(e); }); }
+  function sumOf(json) { return window.SparkMD5 ? SparkMD5.hash(json) : ''; }
+  // 開いた直後: この端末の手書きが、最後に同期したものと違うか（変更ありの印があるときは、ふつうに書き足した分）
+  function isStale(m) {
+    if (!m.fileId) return false;
+    if (!App.S.restored) return true; // 同期したはずの手書きが、この端末にない
+    if (m.dirty || !(m.sum || m.md5)) return false;
+    var s = sumOf(App.exportJson());
+    return !!s && s !== (m.sum || m.md5);
+  }
 
   function show(s, text) {
     var warn = s === 'login' || s === 'error' || s === 'relogin';
@@ -32,6 +43,7 @@
     btn.classList.toggle('warn', s === 'login' || s === 'error' || s === 'relogin');
     App.dbg('Drive同期: ' + text);
   }
+  function count(d) { var n = 0; for (var k in d.pages || {}) n += (d.pages[k] || []).length; return n; }
   function jsonName(pdfName) { return String(pdfName || 'PDF').replace(/\.pdf$/i, '') + '.strokes.json'; }
   function folder(token) {
     if (!folderP) folderP = Drive.ensureFolder(token).catch(function (e) { folderP = null; throw e; });
@@ -69,28 +81,38 @@
       // Drive側が、この端末が最後に同期したときから変わっている（中身の指紋で比べる。
       // 指紋の記録がない古い記録は、同じファイルなら変わっていないとみなす）
       var remoteChanged = remote && (remote.id !== m.fileId || (!!m.md5 && !!remote.md5Checksum && remote.md5Checksum !== m.md5));
-      if (remoteChanged) {
+      if (remoteChanged || (remote && c.stale)) {
         var data = await Drive.getJson(remote.id, token);
         if (c !== cur) return;
+        App.flushSave(); // 読み込んでいる間に書いた分も「変更あり」に数える
+        if (!remoteChanged && App.sameAs(data)) { // 書き方の違いだけで、中身は同じだった
+          c.stale = false; m = readMeta(c.pdfHash);
+          m.sum = sumOf(App.exportJson()); writeMeta(c.pdfHash, m);
+        }
+      }
+      if (remoteChanged || (remote && c.stale)) {
         var now = readMeta(c.pdfHash);
         var useRemote = true;
-        if (now.dirty && App.hasStrokes()) {
+        if ((now.dirty || (c.stale && !remoteChanged)) && App.hasStrokes()) {
           useRemote = window.confirm(
-            '「' + c.name + '」の手書きが、別の端末でも書き換えられています。\n\n' +
+            (remoteChanged ? '「' + c.name + '」の手書きが、別の端末でも書き換えられています。\n\n'
+              : '「' + c.name + '」の手書きが、この端末とDriveで違っています。\n（書き込みの数: この端末 ' + count(App.exportData()) + '・Drive ' + count(data) + '）\n\n') +
             'OK：Driveの内容に置き換える\n' +
             'キャンセル：この端末の内容でDriveを上書きする\n\n' +
             '選ばなかった方は、この端末に控えとして残します。');
           if (c !== cur) return;
-          keepBackup(c.pdfHash, useRemote ? App.exportJson() : JSON.stringify(data));
-        }
+          await keepBackup(c.pdfHash, useRemote ? App.exportJson() : JSON.stringify(data));
+        } else if (c.stale && App.hasStrokes()) await keepBackup(c.pdfHash, App.exportJson());
+        if (c !== cur) return; // 控えを書いている間に、別のファイルを開いた
         if (useRemote) {
           if (!App.replaceData(data)) { again = true; return; } // 書いている最中なら、あとでやり直す
-          writeMeta(c.pdfHash, { fileId: remote.id, version: remote.version, md5: remote.md5Checksum, dirty: false, dirtyAt: 0 });
+          writeMeta(c.pdfHash, { fileId: remote.id, version: remote.version, md5: remote.md5Checksum, sum: sumOf(App.exportJson()), dirty: false, dirtyAt: 0 });
+          c.stale = false;
           App.setStatus('Driveの手書きを読み込みました');
           show('ok', 'Drive保存済み');
           return;
         }
-        overwriteId = remote.id;
+        overwriteId = remote.id; c.stale = false;
       }
 
       var before = readMeta(c.pdfHash);
@@ -111,7 +133,7 @@
       // 送っている間にまた書いたら、もう一度送る
       var after = readMeta(c.pdfHash);
       var changed = after.dirtyAt !== before.dirtyAt;
-      writeMeta(c.pdfHash, { fileId: res.id, version: res.version, md5: res.md5Checksum, dirty: changed, dirtyAt: after.dirtyAt || 0 });
+      writeMeta(c.pdfHash, { fileId: res.id, version: res.version, md5: res.md5Checksum, sum: sumOf(body), dirty: changed, dirtyAt: after.dirtyAt || 0 });
       if (c !== cur) return;
       if (changed) { show('pending', 'Drive保存待ち'); schedule(DELAY); }
       else show('ok', 'Drive保存済み');
@@ -146,7 +168,7 @@
       else btn.hidden = true;
       return;
     }
-    cur = { pdfHash: mt[1], name: name, key: key };
+    cur = { pdfHash: mt[1], name: name, key: key, stale: isStale(readMeta(mt[1])) };
     sync();
   };
 

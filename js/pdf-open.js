@@ -109,7 +109,7 @@
     needLogin = false;
     if (!base) {
       pending = { base: sha, name: name, fileMd5: fileMd5, origBytes: buf, origMd5: fileMd5, doc: doc };
-      App.openDoc(doc, name, 'strokes:pdf:' + sha);
+      await App.openDoc(doc, name, 'strokes:pdf:' + sha);
       putOrigLocal(sha, buf);
       if (window.Carry) Carry.check(sha, name, doc.numPages); // Wordを直して作り直したPDFなど: 前の版の手書きを探す
       return sha;
@@ -119,7 +119,7 @@
     if (!orig) {
       // 元のPDFが手元にない（ほかの端末で書き込んだPDFなど）。ログインすれば取り寄せられる
       pending = null; needLogin = !GAuth.hasToken();
-      App.openDoc(doc, name, 'strokes:view:' + sha);
+      await App.openDoc(doc, name, 'strokes:view:' + sha);
       App.setStatus(needLogin
         ? '書き込み入りのPDFです。続きを書くには「Driveにログイン」を押してください（元のPDFを取り寄せます）'
         : '書き込み入りのPDFですが、元のPDFが見つからないため、このまま表示しています');
@@ -127,7 +127,7 @@
     }
     var odoc = await load(orig);
     pending = { base: base, name: name, fileMd5: fileMd5, origBytes: orig, origMd5: md5(orig), doc: odoc };
-    App.openDoc(odoc, name, 'strokes:pdf:' + base);
+    await App.openDoc(odoc, name, 'strokes:pdf:' + base);
     return sha;
   }
 

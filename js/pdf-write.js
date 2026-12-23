@@ -187,9 +187,11 @@
     return pdf.save();
   }
 
-  function readStrokes(base) {
-    try { return JSON.parse(localStorage.getItem('strokes:pdf:' + base)) || { pages: {} }; }
-    catch (e) { return { pages: {} }; }
+  // 手書きが読めないときは失敗にする（書き込みのないPDFで上書きしないように）
+  async function readStrokes(base) {
+    var d = JSON.parse(await Strokes.get('strokes:pdf:' + base));
+    if (!d || !d.pages) throw new Error('no_strokes');
+    return d;
   }
   function jsonBase(name) { return String(name || 'PDF').replace(/\.pdf$/i, ''); }
 
@@ -282,7 +284,7 @@
         orig = await Drive.createOriginal(folderId, jsonBase(c.name) + '（書き込み前）.pdf', c.base, c.origBytes, target.md5Checksum, token);
       }
       // 4. 書き込み入りPDFを作って上書き
-      var bytes = await bake(c, readStrokes(c.base));
+      var bytes = await bake(c, await readStrokes(c.base));
       var res = await Drive.uploadPdf(target.id, bytes, token);
       var m2 = readMeta(c.base);
       m2.fileId = target.id; m2.md5 = res.md5Checksum; m2.at = Date.now(); m2.conflict = false;
