@@ -505,7 +505,7 @@
      スクロールで画面のまん中に来たページを、見た目を変えずに書ける紙と入れかえる。この端末に覚える */
   S.vert = false;
   try { S.vert = localStorage.getItem('ui:vert') === '1'; } catch (e) {}
-  function isSpread() { return S.hasFile && !S.vert && stage.clientWidth > stage.clientHeight * 1.1; }
+  function isSpread() { return S.hasFile && !S.vert && !window.Pane && stage.clientWidth > stage.clientHeight * 1.1; }
   // 見開きの組み合わせ。ずらす設定（S.shift）がオンなら、1ページ目は右に1枚だけ、そのあと 2-3, 4-5, …
   S.shift = false;
   function isLeft(n) { return (n + (S.shift ? 1 : 0)) % 2 === 1; }
@@ -1083,8 +1083,10 @@
   // 手書きを読めなかったときは、開かずに失敗にする（空のまま開いて、上書きしてしまわないように）
   var openTok = 0;
   async function openDoc(doc, name, key) {
-    var tok = ++openTok;
-    var raw = await Strokes.get(key);
+    if (window.Pane && !Pane.claim(key)) { var same = new Error('same_pdf'); same.userText = '反対側の画面で開いているPDFです。同じPDFを両方で開くことはできません'; throw same; }
+    var tok = ++openTok, raw;
+    try { raw = await Strokes.get(key); }
+    catch (e) { if (window.Pane && tok === openTok) Pane.claim(S.hasFile ? S.key : ''); throw e; }
     if (tok !== openTok) return; // 待っている間に、別のファイルを開いた
     flushSave(); // 前のファイルの未保存分を、切り替える前に保存する
     raw = Strokes.pending(key) || raw; // 同じファイルを開き直したとき: いま保存した分が新しい
@@ -2197,7 +2199,7 @@
     setScrub: setScrub, scrubOn: function () { return scrubOn; },
     pageEntry: entry, paperLines: paperLines, openJson: openJson, liveCtx: lctx, liveCanvas: lc, wrap: wrap, stage: stage,
     blank: function () {
-      openDoc(null, '白紙', 'strokes:__blank__').catch(function (e) { console.error(e); setStatus('白紙を開けませんでした。もう一度お試しください'); });
+      openDoc(null, '白紙', 'strokes:__blank__').catch(function (e) { console.error(e); setStatus(e.userText || '白紙を開けませんでした。もう一度お試しください'); });
     },
     // 受け取ったデータが、いまの手書きと同じ内容か
     sameAs: function (obj) {

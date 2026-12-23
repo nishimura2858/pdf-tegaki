@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f7f4ee">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>PDF手書きノート（2画面）</title>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="手書きノート">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- 2画面: 手書きノート（index.html?pane=a / b）を2つ並べる。横画面では左右、縦画面では上下
+     - 真ん中の線を動かすと幅が変わり、端まで寄せると大きいほうだけの1画面に戻る
+     - 同じPDFを両方で開くと手書きが上書きし合うので、開けないようにする（claim）
+     - 左右で開いているPDFは sessionStorage「tegaki:split」= { a, b, r } に覚える（読み直しても同じ状態に戻る） -->
+<style>
+  :root { --head: #f7f3e9; --line: #e3dccb; --grip: #a59d8d; --text: #3a3633; }
+  @media (prefers-color-scheme: dark) { :root { --head: #2a2823; --line: #3a372f; --grip: #8f8779; --text: #f1ece3; } }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  @media (display-mode: standalone) { html, body { height: 100vh; } }
+  body {
+    display: flex; box-sizing: border-box; background: var(--head); color: var(--text); overscroll-behavior: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    font: 15px -apple-system, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  }
+  .pane { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+  .pane iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  #bar {
+    flex: none; width: 16px; background: var(--line); position: relative; z-index: 2; cursor: col-resize;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #bar::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 48px; border-radius: 3px; background: var(--grip); transform: translate(-50%, -50%); }
+  @media (orientation: portrait) {
+    body { flex-direction: column; }
+    #bar { width: auto; height: 16px; cursor: row-resize; }
+    #bar::after { width: 48px; height: 5px; }
+  }
+  .drag iframe { pointer-events: none; }
+  .pane.bye { opacity: .3; }
+  #wait { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: var(--head); opacity: .94; }
+  #wait[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="pane" id="pa"></div>
+<div id="bar" role="separator" aria-label="左右の幅を変える"></div>
+<div class="pane" id="pb"></div>
+<div id="wait" hidden>保存しています…</div>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'tegaki:split', $ = function (id) { return document.getElementById(id); };
+  var st = {};
+  try { st = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
+  if (!(st.r >= 0.3 && st.r <= 0.7)) st.r = 0.5;
+  var box = { a: $('pa'), b: $('pb') }, fr = {}, keys = { a: '', b: '' }, now = 'a', leaving = false;
+  function other(s) { return s === 'a' ? 'b' : 'a'; }
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function size(r) { box.a.style.flexGrow = r; box.b.style.flexGrow = 1 - r; }
+  function app(s) { try { return fr[s].contentWindow; } catch (e) { return null; } }
+
+  window.Split = {
+    docOf: function (s) { return st[s] || null; },
+    setDoc: function (s, id) { if (!leaving) { st[s] = id || null; save(); } },
+    claim: function (s, key) { if (key && keys[other(s)] === key) return false; keys[s] = key || ''; return true; },
+    active: function () { return now; },
+    touch: function (s) { now = s; },
+    exit: exit
+  };
+
+  // keep だけを残して1画面に戻る。閉じるほうの手書きは、保存してから閉じる（Driveへは最大3秒待つ。間に合わなければ、次に開いたときに送る）
+  async function exit(keep, fast) {
+    if (leaving) return;
+    leaving = true; $('wait').hidden = false;
+    var w = app(other(keep));
+    ['a', 'b'].forEach(function (s) { try { app(s).App.flushSave(); app(s).Strokes.journal(); } catch (e) { console.error(e); } });
+    try {
+      if (!fast && navigator.onLine && w && w.App.S.hasFile && w.GAuth.hasToken())
+        await Promise.race([w.DriveSync.sync(), new Promise(function (r) { setTimeout(r, 3000); })]);
+    } catch (e) { console.error(e); }
+    try { sessionStorage.removeItem(KEY); if (st[keep]) sessionStorage.setItem('tegaki:openId', st[keep]); } catch (e) {}
+    location.replace('./');
+  }
+
+  /* ---------- 真ん中の線 ---------- */
+  var bar = $('bar'), g = null;
+  function ratio(e) {
+    var A = box.a.getBoundingClientRect(), B = box.b.getBoundingClientRect(), wide = bar.offsetHeight > bar.offsetWidth;
+    return wide ? (e.clientX - A.left) / (B.right - A.left) : (e.clientY - A.top) / (B.bottom - A.top);
+  }
+  bar.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); if (g) return;
+    try { bar.setPointerCapture(e.pointerId); } catch (er) {}
+    g = { id: e.pointerId, r: st.r, moved: false }; document.body.classList.add('drag');
+  });
+  bar.addEventListener('pointermove', function (e) {
+    if (!g || e.pointerId !== g.id) return;
+    g.r = ratio(e); g.moved = true;
+    box.a.classList.toggle('bye', g.r < 0.15); box.b.classList.toggle('bye', g.r > 0.85);
+    size(Math.max(0.05, Math.min(0.95, g.r)));
+  });
+  function end(e) {
+    if (!g || e.pointerId !== g.id) return;
+    var d = g; g = null; document.body.classList.remove('drag');
+    box.a.classList.remove('bye'); box.b.classList.remove('bye');
+    if (d.moved && e.type === 'pointerup') {
+      if (d.r < 0.15) { exit('b'); return; }
+      if (d.r > 0.85) { exit('a'); return; }
+      st.r = Math.max(0.3, Math.min(0.7, d.r)); save();
+    }
+    size(st.r);
+    ['a', 'b'].forEach(function (s) { var w = app(s); if (w && w.App && w.App.S.hasFile) w.App.renderPage(); }); // 紙を新しい広さに合わせる
+  }
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+
+  size(st.r);
+  ['a', 'b'].forEach(function (s) {
+    var f = fr[s] = document.createElement('iframe');
+    f.src = 'index.html?pane=' + s; f.title = s === 'a' ? '左（上）の画面' : '右（下）の画面';
+    box[s].appendChild(f);
+  });
+
+  // 新しい版が届いたら、ほかのアプリから戻ってきたときに、外側ごと読み直す（両方のPDFは開き直す）
+  if ('serviceWorker' in navigator) {
+    var had = !!navigator.serviceWorker.controller, newVer = false;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        if (newVer) { location.reload(); return; }
+        reg.update().catch(function () {});
+      });
+    }).catch(function (e) { console.error(e); });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) newVer = true; had = true; });
+  }
+})();
+</script>
+</body>
+</html>

@@ -5,13 +5,14 @@
    - ?v= 付きの部品とライブラリは「控えがあれば控えから」（v が変われば別の物として取り直す）
    - Googleのログイン・Drive・ログインサーバーへの通信は、取っておかない（いつもネットへ）
    index.html の ?v= を上げたら、下の V も同じ番号にすること（古い控えを片づけるため） */
-var V = '104';
+var V = '105';
 var CACHE = 'tegaki-v' + V;
 var CORE = [
   './',
   'index.html?v=' + V,
+  'split.html',
   'css/app.css?v=' + V,
-  'js/config.js?v=' + V, 'js/strokes-store.js?v=' + V, 'js/app.js?v=' + V, 'js/shapes.js?v=' + V, 'js/toolbar.js?v=' + V,
+  'js/config.js?v=' + V, 'js/pane.js?v=' + V, 'js/split.js?v=' + V, 'js/strokes-store.js?v=' + V, 'js/app.js?v=' + V, 'js/shapes.js?v=' + V, 'js/toolbar.js?v=' + V,
   'js/lasso.js?v=' + V, 'js/pages.js?v=' + V, 'js/google-auth.js?v=' + V, 'js/drive.js?v=' + V,
   'js/drive-sync.js?v=' + V, 'js/carry.js?v=' + V, 'js/home.js?v=' + V, 'js/pdf-open.js?v=' + V, 'js/inbox.js?v=' + V, 'js/templates.js?v=' + V, 'js/newnote.js?v=' + V, 'js/settings.js?v=' + V, 'js/squeeze.js?v=' + V, 'js/pdf-write.js?v=' + V, 'js/share.js?v=' + V,
   'js/palette.js?v=' + V, 'js/slide.js?v=' + V, 'js/pentap.js?v=' + V,
@@ -52,6 +53,13 @@ self.addEventListener('fetch', function (e) {
   // 同じ場所にある別のアプリ（dokusho/ の「読書ノート」）は、そちらのサービスワーカーに任せる
   var base = new URL('./', self.location.href).pathname;
   if (url.origin === self.location.origin && url.pathname.indexOf(base + 'dokusho/') === 0) return;
+
+  // 2画面の外側（split.html）: ネット優先、だめなら控えから
+  if (req.mode === 'navigate' && url.origin === self.location.origin && url.pathname === base + 'split.html') {
+    e.respondWith(fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(function (res) { return res.ok ? res : Promise.reject(); })
+      .catch(function () { return caches.match('split.html').then(function (r) { return r || Response.error(); }); }));
+    return;
+  }
 
   // ページ本体: ネット優先（4秒で諦めて控えへ）
   if (req.mode === 'navigate') {

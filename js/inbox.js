@@ -27,6 +27,7 @@
   }
 
   async function check() {
+    if (window.Pane && Pane.side !== 'a') return; // 2画面のときは、片方だけで聞く
     if (busy || document.hidden || !window.GAuth || !GAuth.hasToken() || !navigator.onLine) return;
     busy = true;
     try {

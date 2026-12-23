@@ -79,7 +79,7 @@
       pongAt = Date.now();
       if (e.data === 'pong') return;
       var d; try { d = JSON.parse(e.data); } catch (err) { return; }
-      if (d && d.t === 'sq') fire();
+      if (d && d.t === 'sq' && (!window.Pane || Pane.active())) fire(); // 2画面のときは、最後にさわったほうだけ
     };
     w.onclose = function () {
       if (ws !== w) return;

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=104">
+<link rel="stylesheet" href="css/app.css?v=105">
 </head>
 <body class="home-on">
 <header>
@@ -126,6 +126,7 @@
 <div class="pop menu" id="moreMenu">
   <button class="item" id="shareBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 10.5H6A1.5 1.5 0 0 0 4.5 12v7.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg>PDFとして共有</button>
   <button class="item" id="moveBtn"><svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M10 13.5h5M13 11l2.5 2.5L13 16"/></svg>名前・置き場所を変える</button>
+  <button class="item" id="splitBtn">2画面で開く<small>もう1つのPDFを、となりに並べて開きます</small></button>
   <button class="item check" id="favBtn" aria-pressed="false" hidden>お気に入り<small>ホーム画面の「お気に入り」に入れておきます</small></button>
   <div class="mline"></div>
   <div class="mhead">ページを追加（ページの下で上に引っぱっても追加できます）</div>
@@ -307,35 +308,38 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=104"></script>
-<script src="js/strokes-store.js?v=104"></script>
-<script src="js/app.js?v=104"></script>
-<script src="js/shapes.js?v=104"></script>
-<script src="js/toolbar.js?v=104"></script>
-<script src="js/lasso.js?v=104"></script>
-<script src="js/pages.js?v=104"></script>
-<script src="js/google-auth.js?v=104"></script>
-<script src="js/drive.js?v=104"></script>
-<script src="js/drive-sync.js?v=104"></script>
+<script src="js/config.js?v=105"></script>
+<script src="js/pane.js?v=105"></script>
+<script src="js/strokes-store.js?v=105"></script>
+<script src="js/app.js?v=105"></script>
+<script src="js/shapes.js?v=105"></script>
+<script src="js/toolbar.js?v=105"></script>
+<script src="js/lasso.js?v=105"></script>
+<script src="js/pages.js?v=105"></script>
+<script src="js/google-auth.js?v=105"></script>
+<script src="js/drive.js?v=105"></script>
+<script src="js/drive-sync.js?v=105"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=104"></script>
-<script src="js/carry.js?v=104"></script>
-<script src="js/pdf-open.js?v=104"></script>
-<script src="js/inbox.js?v=104"></script>
-<script src="js/templates.js?v=104"></script>
-<script src="js/newnote.js?v=104"></script>
-<script src="js/settings.js?v=104"></script>
-<script src="js/squeeze.js?v=104"></script>
-<script src="js/pdf-write.js?v=104"></script>
-<script src="js/share.js?v=104"></script>
-<script src="js/palette.js?v=104"></script>
-<script src="js/slide.js?v=104"></script>
-<script src="js/pentap.js?v=104"></script>
+<script src="js/home.js?v=105"></script>
+<script src="js/carry.js?v=105"></script>
+<script src="js/pdf-open.js?v=105"></script>
+<script src="js/inbox.js?v=105"></script>
+<script src="js/templates.js?v=105"></script>
+<script src="js/newnote.js?v=105"></script>
+<script src="js/settings.js?v=105"></script>
+<script src="js/squeeze.js?v=105"></script>
+<script src="js/pdf-write.js?v=105"></script>
+<script src="js/share.js?v=105"></script>
+<script src="js/palette.js?v=105"></script>
+<script src="js/slide.js?v=105"></script>
+<script src="js/pentap.js?v=105"></script>
+<script src="js/split.js?v=105"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す
 // （書いている最中に画面が変わらないように。手書きは離れるときに保存済み）
-if ('serviceWorker' in navigator) {
+// （2画面の中では、外側の split.html が受け持つ）
+if ('serviceWorker' in navigator && !window.Pane) {
   var hadSW = !!navigator.serviceWorker.controller, newVer = false;
   navigator.serviceWorker.register('sw.js').then(function (reg) {
     document.addEventListener('visibilitychange', function () {

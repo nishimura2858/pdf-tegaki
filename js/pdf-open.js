@@ -13,6 +13,7 @@
 
   var MESSAGES = {
     popup_failed_to_open: 'ログイン画面を開けませんでした（ポップアップがブロックされている可能性があります）',
+    split_login: '2画面のままではログインできません。1画面に戻してから、ログインしてください',
     popup_closed: 'ログインが中断されました',
     access_denied: 'Googleへのアクセスが許可されませんでした',
     scope_denied: 'Driveへのアクセスが許可されていません。ログイン時にチェックを入れてください',
@@ -191,8 +192,22 @@
   // 開いたPDFを「最近」の先頭に入れる
   function remember(id, name, buf) {
     curRecent = id || null;
+    tellPane();
     if (!id) return;
     addRecent(id, name, buf).then(function () { saveThumb(1200); });
+  }
+
+  /* いま開いているPDFの id（白紙のノートは 'blank'、何も開いていなければ null）。openId で開き直せる */
+  function docId() {
+    if (!App.S.hasFile) return null;
+    return App.S.key === 'strokes:__blank__' ? 'blank' : curRecent;
+  }
+  function tellPane() { if (window.Pane) Pane.doc(docId()); } // 2画面のとき
+  App.on('open', function () { if (docId() === 'blank') tellPane(); });
+  async function openId(id) {
+    if (id === 'blank') { App.blank(); return true; }
+    var rec = await idb('readonly', function (st) { return st.getKey('recent:' + id); }).catch(function () { return null; });
+    return openStored((rec ? 'recent:' : 'fav:') + id, id);
   }
 
   /* 端末に取っておいたPDFを開く（key: 'recent:<id>' または 'fav:<id>'）。開けたら true */
@@ -211,7 +226,7 @@
       return true;
     } catch (err) {
       console.error(err);
-      App.setStatus('PDFを開けませんでした');
+      App.setStatus(err.userText || 'PDFを開けませんでした');
       return false;
     }
   }
@@ -230,7 +245,7 @@
       saveLast({ name: f.name, data: buf, at: Date.now() }).catch(function (err) { console.error(err); });
     } catch (err) {
       console.error(err);
-      App.setStatus('PDFを開けませんでした');
+      App.setStatus(err.userText || 'PDFを開けませんでした');
     }
   });
 
@@ -251,13 +266,21 @@
 
   // 起動時: ログインから戻ってきたときは結果を伝え、どちらの場合も前回のPDFを開く
   (async function () {
+    if (window.Pane) { // 2画面の片方: 決められたPDFを開く。なければホーム画面でPDFを選ぶ
+      var first = Pane.first();
+      if (!(first && await openId(first))) Home.render().catch(function () {});
+      return;
+    }
     var r = await GAuth.consumeRedirect();
     var after = r ? GAuth.takeAfter() : null;
     // ふだんはホーム画面（PDFを選ぶ画面）から始める。
     // ログインから戻ったときと、新しい版に切り替えて読み直したときだけ、前のPDFを開き直す
     var again = false;
     try { again = sessionStorage.getItem('tegaki:reopen') === '1'; sessionStorage.removeItem('tegaki:reopen'); } catch (e) {}
-    var opened = (r || again) ? await reopenLast(!r) : false;
+    // 2画面から1画面に戻ったとき: 残したほうのPDFを開く
+    var one = null;
+    try { one = sessionStorage.getItem('tegaki:openId'); sessionStorage.removeItem('tegaki:openId'); } catch (e) {}
+    var opened = one && !r ? await openId(one) : (r || again) ? await reopenLast(!r) : false;
     if (!opened) Home.render().catch(function () {});
     if (after === 'newNote' && r && !r.error && window.NewNote) { Home.show(); NewNote.open(); return; } // 新しいノートを作る途中でログインした
     if (after === 'moveNote' && r && !r.error && window.NewNote && opened) { setTimeout(NewNote.openMove, 300); return; } // 名前・置き場所を変える途中でログインした
@@ -298,7 +321,7 @@
 
   window.PdfOpen = {
     renameStored: renameStored,
-    openBuffer: openBuffer,
+    openBuffer: openBuffer, docId: docId,
     reopenLast: reopenLast, message: message, idb: idb, recentIndex: recentIndex, thumbs: thumbs,
     openStored: openStored, removeRecent: removeRecent, current: function () { return curRecent; }, md5: md5, getOrigLocal: getOrigLocal,
     needLogin: function () { return needLogin; },

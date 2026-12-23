@@ -139,6 +139,13 @@
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
   }
   function never() { return new Promise(function () {}); }
+  function redirect(after, code) {
+    if (window.Pane) { // 2画面の中ではGoogleのログイン画面を出せない（Googleが、枠の中に出すことを許していない）
+      if (window.confirm('ログインするため、1画面に戻します。よろしいですか？\n（戻ったら、もう一度ログインのボタンを押してください）')) { Pane.toLogin(); return never(); }
+      return Promise.reject(fail('split_login'));
+    }
+    startRedirect(after, code); return never();
+  }
 
   /* リダイレクトで戻ってきたときに、URLから結果を受け取る。
      戻り値（Promise）: null（ログインから戻ったのではない）/ { ok: true } / { error: '…' } */
@@ -202,11 +209,11 @@
         // 自動更新を試す。だめならログインし直し（待ったあとなのでポップアップは使えない → ページ遷移で）
         return refresh().then(function (t) {
           if (t) return t;
-          startRedirect(after, serverOk === true); return never();
+          return redirect(after, serverOk === true);
         });
       }
-      if (serverOk === true) { startRedirect(after, true); return never(); }
-      if (mode() === 'redirect') { startRedirect(after, false); return never(); }
+      if (serverOk === true) { return redirect(after, true); }
+      if (mode() === 'redirect') { return redirect(after, false); }
       return requestPopup(); // タップの直後に同期的に開く
     },
     invalidate: clearToken,
