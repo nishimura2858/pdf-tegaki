@@ -1024,6 +1024,19 @@
   function flushSave() { if (saveTimer) { clearTimeout(saveTimer); doSave(); } }
   window.addEventListener('pagehide', flushSave);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+  /* ---------- 見ていたページを覚える（v32） ----------
+     localStorage「dk:pos:<ファイルのキー>」= { page, at: そのページに移った時刻 }
+     めくった瞬間に書く（あとでまとめて書くと、すぐにアプリを閉じたときに残らない） */
+  function readPos(key) {
+    try { var p = JSON.parse(localStorage.getItem('dk:pos:' + key)); return p && p.page >= 1 ? p : null; } catch (e) { return null; }
+  }
+  on('page', function () {
+    if (!S.hasFile || !S.key || S.page < 1) return;
+    var p = readPos(S.key);
+    if (p && p.page === S.page) return;
+    try { localStorage.setItem('dk:pos:' + S.key, JSON.stringify({ page: S.page, at: Date.now() })); } catch (e) {}
+  });
+
   /* ---------- ファイルを開く ---------- */
   /* saved: この端末にある書き込みデータ（なければ空）。kind: 'book' / 'scrap'。at: 開くページ */
   function openDoc(doc, name, key, saved, kind, at) {
@@ -1040,6 +1053,7 @@
     $('pager').hidden = false;
     document.body.classList.add('has-file');
     stage.scrollTo(0, 0);
+    S.vjump = S.vert && S.page > 1; // 縦スクロールでは、そのページの上の端へ
     renderPage();
     emit('open');
     emit('page');
@@ -2115,6 +2129,7 @@
   /* Drive連携・道具・ページ一覧など、ほかのファイルから使う入口 */
   window.App = {
     S: S, on: on, emit: emit, tools: tools,
+    readPos: readPos, lastPage: function (key) { var p = readPos(key); return p ? p.page : 0; },
     openDoc: openDoc, closeDoc: closeDoc, setStatus: setStatus, pageText: pageText, dbg: dbg, hooks: hooks, flashPager: flashPager,
     activate: activate, pageAt: pageAt, focusPage: focusPage, pageInfo: pageInfo, capturePage: capturePage, r4: r4, nid: nid,
     stillPage: function () { return st && !still.hidden ? st.n : 0; }, stillEl: still, refreshStillInk: refreshStillInk,

@@ -1066,6 +1066,19 @@
     setStatus('手書きは自動保存されます');
   }
 
+  /* ---------- 見ていたページを覚える（v104） ----------
+     localStorage「pos:<ファイルのキー>」= { page, at: そのページに移った時刻 }
+     めくった瞬間に書く（あとでまとめて書くと、すぐにアプリを閉じたときに残らない） */
+  function readPos(key) {
+    try { var p = JSON.parse(localStorage.getItem('pos:' + key)); return p && p.page >= 1 ? p : null; } catch (e) { return null; }
+  }
+  on('page', function () {
+    if (!S.hasFile || !S.key || S.page < 1) return;
+    var p = readPos(S.key);
+    if (p && p.page === S.page) return;
+    try { localStorage.setItem('pos:' + S.key, JSON.stringify({ page: S.page, at: Date.now() })); } catch (e) {}
+  });
+
   /* ---------- ファイルを開く ---------- */
   // 手書きを読めなかったときは、開かずに失敗にする（空のまま開いて、上書きしてしまわないように）
   var openTok = 0;
@@ -1081,10 +1094,13 @@
     sizes = {}; baseCache = {}; baseList = []; quick = {}; quickList = []; stTok++; setStill(null); upTok++; upHold = true; setUp(null); upHold = false; // 前のファイルの絵は使わない
     loadShift();
     loadSaved(raw);
+    var pos = readPos(key);
+    if (pos) S.page = Math.min(S.total, Math.floor(pos.page)); // 前回見ていたページから
     $('hint').style.display = 'none'; wrap.style.display = 'block';
     $('pager').hidden = false;
     document.body.classList.add('has-file');
     stage.scrollTo(0, 0);
+    S.vjump = S.vert && S.page > 1; // 縦スクロールでは、そのページの上の端へ
     renderPage();
     emit('open');
     emit('page');

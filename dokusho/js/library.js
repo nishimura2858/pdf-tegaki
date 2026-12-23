@@ -511,7 +511,7 @@
       if (b.kind === 'scrap') return await Scrap.open(id, at);
       App.setStatus('開いています…');
       var doc = await Source.openPdf(b), ann = await Store.getAnn(id);
-      App.openDoc(doc, b.name, id, ann, 'book', at || b.last || 1);
+      App.openDoc(doc, b.name, id, ann, 'book', at || App.lastPage(id) || b.last || 1);
       opened(id, doc.numPages, !!b.thumb, !!b.cover);
       return true;
     } catch (e) {

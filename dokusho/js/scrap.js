@@ -109,7 +109,7 @@
     }
     var ann = await Store.getAnn(id);
     curItems = rec.items.slice();
-    App.openDoc(Source.imageDoc(curItems), rec.name, id, ann, 'scrap', at || rec.last || 1);
+    App.openDoc(Source.imageDoc(curItems), rec.name, id, ann, 'scrap', at || App.lastPage(id) || rec.last || 1);
     Library.opened(id, curItems.length, !!rec.thumb);
     return true;
   }

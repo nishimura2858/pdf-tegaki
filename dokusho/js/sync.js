@@ -44,7 +44,8 @@
   }
   function body() {
     var d = App.exportData();
-    d.pos = { page: S.page, at: Date.now() };
+    var p = App.readPos(S.key);
+    d.pos = { page: S.page, at: p && p.page === S.page && p.at || Date.now() };
     return JSON.stringify(d);
   }
 
@@ -90,7 +91,9 @@
           if (!App.replaceData(data)) { again = true; return; } // 書いている最中なら、あとでやり直す
           writeMeta(c.id, { fileId: remote.id, md5: remote.md5Checksum, dirty: false, dirtyAt: 0 });
           var p = data && data.pos && Math.floor(+data.pos.page);
-          if (p >= 1 && p <= S.total && p !== S.page) {
+          // この端末で、あとからめくっていれば、そちらを優先する（古いページに戻さない）
+          var here = App.readPos(c.id), newer = !here || !(+data.pos.at <= here.at);
+          if (p >= 1 && p <= S.total && p !== S.page && newer) {
             App.goPage(p);
             App.setStatus('別の端末で読んでいたページ（' + p + 'ページ）を開きました');
           } else App.setStatus('Driveの書き込みを読み込みました');
