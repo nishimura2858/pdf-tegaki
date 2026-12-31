@@ -14,3 +14,15 @@
 #srcDlg .od-web { align-self: center; padding: 6px; font-size: 12.5px; color: var(--muted); }
 .app-scrap #home .h-head { margin-bottom: 14px; }
 .app-scrap #home .h-empty { max-width: 640px; }
+/* 元のPDFを、切り抜いたページから見る（js/viewer.js） */
+#srcView { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--bg); }
+#srcView[hidden], #srcView [hidden] { display: none; }
+#srcView .sv-head, #srcView .sv-foot { flex: none; display: flex; align-items: center; gap: 8px; background: var(--bar); }
+#srcView .sv-head { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; border-bottom: 1px solid var(--line); }
+#srcView .sv-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); justify-content: center; border-top: 1px solid var(--line); }
+#srcView .sv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 14px; color: var(--text); }
+#srcView .btn { min-width: 44px; min-height: 40px; touch-action: manipulation; }
+#srcView .sv-no { min-width: 110px; font-variant-numeric: tabular-nums; }
+#srcView .sv-stage { flex: 1; min-height: 0; overflow: auto scroll; padding: 8px; box-sizing: border-box; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+#srcView canvas { display: block; margin: 0 auto; max-width: none; height: auto; background: #fff; box-shadow: 0 2px 12px rgba(52,44,34,.2); }
+#srcView .sv-msg { margin: 0; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 80%; padding: 12px 18px; border-radius: 14px; background: var(--bar); box-shadow: var(--pop-shadow); color: var(--text); font-size: 14px; line-height: 1.6; }

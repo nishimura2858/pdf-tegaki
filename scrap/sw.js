@@ -6,16 +6,16 @@
    - Googleのログイン・Drive・ログインサーバーへの通信は、取っておかない（いつもネットへ）
    - スクラップブックのページの絵そのものは、ここではなく IndexedDB に入れている（../dokusho/js/store.js）
    番号を上げるとき:
-   - V: このアプリの番号（index.html の js/home.js・css/scrap.css の ?v= と、index.html の DK_APP_VER）
+   - V: このアプリの番号（index.html の js/home.js・js/viewer.js・css/scrap.css の ?v= と、index.html の DK_APP_VER）
    - DK_V: 読書ノートの部品の番号（index.html の ../dokusho/… の ?v=。読書ノートの index.html と同じにする）
    - AUTH_V: 手書きノートと共通の ../js/config.js・../js/google-auth.js の番号
    キャッシュの名前は「scrapbook-」で始める（読書ノートの sw.js は「dokusho-」で始まるものを片づけるので、それと重ねない） */
-var V = '8', DK_V = '36', AUTH_V = '101';
+var V = '9', DK_V = '37', AUTH_V = '101';
 var CACHE = 'scrapbook-v' + V + '-' + DK_V + '-' + AUTH_V;
 var D = '../dokusho/';
 var CORE = [
   './',
-  'css/scrap.css?v=' + V, 'js/home.js?v=' + V,
+  'css/scrap.css?v=' + V, 'js/home.js?v=' + V, 'js/viewer.js?v=' + V,
   D + 'css/app.css?v=' + DK_V,
   D + 'js/store.js?v=' + DK_V, D + 'js/source.js?v=' + DK_V, D + 'js/app.js?v=' + DK_V, D + 'js/toolbar.js?v=' + DK_V, D + 'js/pages.js?v=' + DK_V,
   D + 'js/drive.js?v=' + DK_V, D + 'js/notes.js?v=' + DK_V, D + 'js/scrap.js?v=' + DK_V, D + 'js/sync.js?v=' + DK_V, D + 'js/quick.js?v=' + DK_V,

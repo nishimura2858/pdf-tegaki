@@ -166,7 +166,7 @@
   var IPAD = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   var od = null, odTok = 0;
   function odClose() { odTok++; if (od) od.classList.remove('open'); }
-  function odShow(f, url, text) {
+  function odShow(f, url, text, id) { // id: 1つに決まったファイル（アプリの中でも見られる）
     if (!od) {
       od = document.createElement('div'); od.id = 'srcDlg';
       od.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-label="元のPDFを開く"><strong>元のPDFを開きますか？</strong>' +
@@ -174,17 +174,20 @@
       document.body.appendChild(od);
       od.addEventListener('click', function (e) {
         if (e.target === od || e.target.closest('.od-x')) odClose();
+        else if (e.target.closest('.od-view')) { var v = od.view; odClose(); SrcView.open(v.f, v.id); }
         else if (e.target.closest('a')) setTimeout(odClose, 600); // 戻ってきたときに、開いたままにしない
       });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') odClose(); });
     }
     od.querySelector('.od-src').innerHTML = '「' + esc(f.name) + '」の <b>' + esc(f.page) + 'ページ</b>';
     od.querySelector('.od-note').textContent = text;
+    var here = !!(id && window.SrcView), on = here ? '' : ' on';
+    od.view = here ? { f: f, id: id } : null;
     var bare = url.replace(/^https:\/\//, '');
-    od.querySelector('.od-acts').innerHTML = !url ? '' : IPAD
-      ? '<a class="btn on" href="' + esc('googledrive://' + url) + '">Googleドライブで開く</a><a class="btn" href="' + esc('googlechromes://' + bare) + '">Chromeで開く</a>' +
+    od.querySelector('.od-acts').innerHTML = !url ? '' : (here ? '<button class="btn on od-view">' + esc(f.page) + 'ページを、ここで見る</button>' : '') + (IPAD
+      ? '<a class="btn' + on + '" href="' + esc('googledrive://' + url) + '">Googleドライブで開く</a><a class="btn" href="' + esc('googlechromes://' + bare) + '">Chromeで開く</a>' +
         '<a class="od-web" href="' + esc(url) + '" target="_blank" rel="noopener">どちらも開かないときは、ここから</a>'
-      : '<a class="btn on" href="' + esc(url) + '" target="_blank" rel="noopener">Googleドライブで開く</a>';
+      : '<a class="btn' + on + '" href="' + esc(url) + '" target="_blank" rel="noopener">Googleドライブで開く</a>');
     od.classList.add('open');
   }
   async function askOriginal(f) {
@@ -212,7 +215,8 @@
     if (id) url = view(id);
     else if (!url) text = asked ? '元のPDFが、Googleドライブに見つかりませんでした（Driveに置いていないか、名前を変えたか、消した可能性があります）。'
       : 'Googleドライブを調べられませんでした。通信とログインを確かめて、もう一度お試しください。';
-    odShow(f, url, text);
+    if (id && window.SrcView) text = '「ここで見る」は、このアプリの中で' + f.page + 'ページから開きます。ほかのアプリでは、1ページ目から開きます。';
+    odShow(f, url, text, id);
   }
   App.on('close', odClose);
   // 右下に、いまのページの出典を出す（押すと元の本へ）
