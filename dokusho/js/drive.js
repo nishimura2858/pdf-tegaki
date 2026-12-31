@@ -45,6 +45,12 @@
   function meta(id, token, fields) {
     return call(API + '/' + encodeURIComponent(id) + '?fields=' + (fields || 'id,name,size,md5Checksum,modifiedTime,trashed,mimeType') + '&supportsAllDrives=true', token);
   }
+  // 名前が同じPDF（書き込む前の控え tegakiOrig は除く）。name は .pdf なし
+  function findPdfs(name, token) {
+    var n = q(name);
+    return listAll("(name='" + n + ".pdf' or name='" + n + "') and mimeType='" + PDF + "' and trashed=false", 'id,name,appProperties,modifiedTime', token, 'modifiedTime desc')
+      .then(function (l) { return l.filter(function (f) { return !(f.appProperties && f.appProperties.tegakiOrig); }); });
+  }
   function createFolder(name, parent, props, token) {
     var body = { name: name, mimeType: FOLDER, appProperties: props };
     if (parent) body.parents = [parent];
@@ -203,7 +209,7 @@
   }
 
   window.DriveX = {
-    folders: folders, listBooks: listBooks, meta: meta, download: download, getBytes: getBytes, getJson: getJson,
+    folders: folders, findPdfs: findPdfs, listBooks: listBooks, meta: meta, download: download, getBytes: getBytes, getJson: getJson,
     findAnn: findAnn, createAnn: createAnn, updateAnn: updateAnn,
     listScraps: listScraps, scrapFolder: scrapFolder, findScrapFolder: findScrapFolder, findManifest: findManifest, createManifest: createManifest,
     updateFile: updateFile, uploadPage: uploadPage, rename: rename, trash: trash,

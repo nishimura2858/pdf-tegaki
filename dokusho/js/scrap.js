@@ -121,18 +121,75 @@
   }
   async function openSource(n) {
     var f = sourceOf(n); if (!f) return;
-    if (SCRAP_APP) { App.setStatus('このページは「' + f.name + '」の' + f.page + 'ページから入れました（元の' + (f.app === 'note' ? 'PDFは、手書きノートで' : '本は、読書ノートで') + '開けます）'); return; }
+    if (SCRAP_APP) { askOriginal(f); return; }
     if (f.app === 'note') { App.setStatus('このページは、手書きノートの「' + f.name + '」' + f.page + 'ページから入れました'); return; }
     var b = await Store.getBook(f.book);
     if (!b) { App.setStatus('元の本（「' + f.name + '」' + f.page + 'ページ）は、いまの本棚にありません'); return; }
     Library.open(f.book, f.page);
   }
+  /* 元のPDFを、ほかのアプリ（Googleドライブ・Chrome）で開く（スクラップブックのアプリで使う）
+     iPadでは googledrive:// と googlechromes:// のリンクで、そのアプリを起動できる。
+     どちらもページの番号は受け取れないので、開くページは画面に大きく出しておく。
+     Driveのファイル: 読書ノートの本は from.book の「d:<id>」、手書きノートのPDFは from.drive。
+     分からない・消えているときは、同じ名前のPDFを探す。1つに決まらなければ、Driveの検索の画面を開く */
+  var IPAD = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var od = null, odTok = 0;
+  function odClose() { odTok++; if (od) od.classList.remove('open'); }
+  function odShow(f, url, text) {
+    if (!od) {
+      od = document.createElement('div'); od.id = 'srcDlg';
+      od.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-label="元のPDFを開く"><strong>元のPDFを開きますか？</strong>' +
+        '<p class="od-src"></p><p class="od-note"></p><div class="od-acts"></div><button class="btn od-x">やめる</button></div>';
+      document.body.appendChild(od);
+      od.addEventListener('click', function (e) {
+        if (e.target === od || e.target.closest('.od-x')) odClose();
+        else if (e.target.closest('a')) setTimeout(odClose, 600); // 戻ってきたときに、開いたままにしない
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') odClose(); });
+    }
+    od.querySelector('.od-src').innerHTML = '「' + esc(f.name) + '」の <b>' + esc(f.page) + 'ページ</b>';
+    od.querySelector('.od-note').textContent = text;
+    var bare = url.replace(/^https:\/\//, '');
+    od.querySelector('.od-acts').innerHTML = !url ? '' : IPAD
+      ? '<a class="btn on" href="' + esc('googledrive://' + url) + '">Googleドライブで開く</a><a class="btn" href="' + esc('googlechromes://' + bare) + '">Chromeで開く</a>' +
+        '<a class="od-web" href="' + esc(url) + '" target="_blank" rel="noopener">どちらも開かないときは、ここから</a>'
+      : '<a class="btn on" href="' + esc(url) + '" target="_blank" rel="noopener">Googleドライブで開く</a>';
+    od.classList.add('open');
+  }
+  async function askOriginal(f) {
+    var tok = ++odTok, id = f.drive || (/^d:/.test(f.book || '') ? f.book.slice(2) : '');
+    var view = function (x) { return 'https://drive.google.com/file/d/' + encodeURIComponent(x) + '/view'; };
+    var PAGE = '1ページ目から開くので、' + f.page + 'ページまでめくってください。';
+    odShow(f, '', 'Driveで探しています…');
+    var url = '', text = PAGE, asked = false;
+    try {
+      var token = await GAuth.ensure();
+      if (token) {
+        if (id) {
+          try { if ((await DriveX.meta(id, token, 'id,trashed')).trashed) id = ''; }
+          catch (e) { if (e.status !== 404) throw e; id = ''; }
+        }
+        if (!id) {
+          var l = await DriveX.findPdfs(f.name, token);
+          asked = true;
+          if (l.length === 1) id = l[0].id;
+          else if (l.length) { url = 'https://drive.google.com/drive/search?q=' + encodeURIComponent(f.name); text = '同じ名前のPDFがいくつかあるので、Driveの検索の画面を開きます。' + PAGE; }
+        }
+      }
+    } catch (e) { console.error(e); if (e.status === 401) GAuth.invalidate(); }
+    if (tok !== odTok) return; // 待っている間に閉じた
+    if (id) url = view(id);
+    else if (!url) text = asked ? '元のPDFが、Googleドライブに見つかりませんでした（Driveに置いていないか、名前を変えたか、消した可能性があります）。'
+      : 'Googleドライブを調べられませんでした。通信とログインを確かめて、もう一度お試しください。';
+    odShow(f, url, text);
+  }
+  App.on('close', odClose);
   // 右下に、いまのページの出典を出す（押すと元の本へ）
   var chip = $('srcChip');
   function showSource() {
     var f = sourceOf(S.page);
     chip.hidden = !f;
-    if (f) chip.textContent = '「' + f.name + '」' + f.page + 'ページ' + (SCRAP_APP ? '' : ' ›');
+    if (f) chip.textContent = '「' + f.name + '」' + f.page + 'ページ ›';
   }
   App.on('page', showSource); App.on('open', showSource); App.on('layout', showSource);
   App.on('close', function () { chip.hidden = true; });

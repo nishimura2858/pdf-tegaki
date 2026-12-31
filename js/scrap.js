@@ -224,6 +224,15 @@
   }
 
   /* ---------- ページを入れる ---------- */
+  // 開いているPDFの、Driveのファイルのid（スクラップブックのアプリで「元のPDFを開く」に使う）。
+  // 分からない・電波がないときは空（そのときは、開くときに名前で探す）。5秒で切り上げる
+  function sourceFile() {
+    if (!S.pdf || !window.PdfWrite || !GAuth.hasToken()) return Promise.resolve('');
+    return Promise.race([
+      GAuth.ensure().then(function (t) { return t ? PdfWrite.driveFile(t) : null; }).then(function (f) { return f ? f.id : ''; }).catch(function () { return ''; }),
+      new Promise(function (r) { setTimeout(function () { r(''); }, 5000); })
+    ]);
+  }
   async function add(sid, pages, cut) {
     if (adding || !S.hasFile || !pages.length) return;
     adding = true;
@@ -233,7 +242,7 @@
       name = b.name;
       var key = S.key, src = bare(S.name);
       App.setStatus(cut ? '切り抜いています…' : 'スクラップブックに入れています…');
-      var recs = [];
+      var recs = [], pdf = sourceFile();
       for (var i = 0; i < pages.length; i++) {
         var n = pages[i], ink = clone(S.strokes[n] || []);
         var cap = await App.capturePage(n, cut ? Math.min(3600, PX / Math.max(cut.w, cut.h)) : PX), pic = cap.canvas;
@@ -249,6 +258,8 @@
         }
         recs.push({ id: id, sid: sid, at: now + i, item: item, strokes: copyStrokes(ink, cut, box), data: buf });
       }
+      var fid = await pdf;
+      if (fid) recs.forEach(function (x) { x.item.from.drive = fid; });
       for (var k = 0; k < recs.length; k++) await put('queue', recs[k]);
       await put('books', Object.assign({}, b, { at: Date.now() }));
       where = cut ? pages[0] + 'ページの一部を切り抜いて、「' + name + '」' : (pages.length > 1 ? pages.length + 'ページを' : pages[0] + 'ページを') + '「' + name + '」';
