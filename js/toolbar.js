@@ -156,6 +156,7 @@
       case 'moreBtn':
         $('delPageBtn').disabled = !S.hasFile || S.total <= 1;
         $('shiftBtn').setAttribute('aria-pressed', S.shift ? 'true' : 'false');
+        $('shiftBtn').hidden = !App.twoUp(); // 見開きにしない設定のときは使わない
         $('scrubBtn').setAttribute('aria-pressed', App.scrubOn() ? 'true' : 'false');
         markFling();
         showPop($('moreMenu'), b); break;

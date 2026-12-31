@@ -2,6 +2,7 @@
    - テンプレ（templates.js の画面を、消したり足したりできる形で開く）
    - 共用の白紙のノート（Googleドライブに置かないノート）
    - Googleドライブにつながっているか（つながっていなければログイン）
+   - 横向きのとき見開きで開くか（オン・オフ。オフなら横向きでも1ページずつ。v106）
    - スクイーズで道具を切り替える（squeeze.js の画面を開く。v94）
    - 最新の版にする（新しい版がないか見に行く） */
 (function () {
@@ -19,8 +20,12 @@
       ? 'ログインしています（押すと、つながるか確かめます）'
       : 'ログインしていません（押すとログインします）';
   }
+  function markTwoUp() {
+    $('stTwoUp').classList.toggle('on', App.twoUp());
+    $('stTwoUp').setAttribute('aria-checked', App.twoUp() ? 'true' : 'false');
+  }
   function open() {
-    markLogin();
+    markLogin(); markTwoUp();
     $('stVer').textContent = 'いまの版：' + ver() + '（押すと、新しい版がないか見に行きます）';
     box.classList.add('open');
   }
@@ -32,6 +37,7 @@
     switch (b.id) {
       case 'stClose': close(); break;
       case 'stTpl': Tpl.open('manage'); break;
+      case 'stTwoUp': App.setTwoUp(!App.twoUp()); markTwoUp(); break;
       case 'stSq': if (window.Squeeze) Squeeze.open(); break;
       case 'stBlank': close(); App.blank(); break;
       case 'stLogin':

@@ -20,6 +20,7 @@
     wood: 'oak',         // 棚の色: light | oak | dark | white | black
     wall: 'plain',       // 壁: plain | plaster | brick | photo
     bookends: false, plant: false,
+    twoUp: true,         // 横向きのとき見開きで開く（オフなら横向きでも1ページずつ）
     theme: 'auto',       // 外観（アプリ全体）: auto | light | dark
     showUsage: true, showHelp: true
   };
@@ -37,7 +38,7 @@
     clearTimeout(rT);
     rT = setTimeout(function () { window.Library && Library.render().catch(function (e) { console.error(e); }); }, 0);
   }
-  function set(k, v) { cfg[k] = v; save(); applyLook(); rerender(); if (sheetOpen) repaint(); }
+  function set(k, v) { cfg[k] = v; save(); applyLook(); rerender(); if (k === 'twoUp') App.twoUpChanged(); if (sheetOpen) repaint(); }
   function changed() { save(); applyLook(); rerender(); if (sheetOpen) repaint(); }
 
   /* ---------- 見た目（棚の色・壁・外観）を画面に当てる ---------- */
@@ -179,6 +180,9 @@
         stepper('並べる冊数', 'recentCount', 3, 10, '冊'),
         toggle('どこまで読んだかのバー', 'recentProg', '表紙の下に細い線で出します')
       ], 'ピン留めした本は、冊数に関係なくいつも先頭に並びます。') +
+      sec('読む画面') + group([
+        toggle('横向きのとき見開きで開く', 'twoUp', 'オフにすると、iPadを横にしても1ページずつ出します')
+      ]) +
       sec('背表紙') + group([
         seg('色', 'spColor', [['cover', '表紙から'], ['name', '名前から'], ['shelf', '段ごとにそろえる']]),
         seg('太さ', 'spWidth', [['pages', 'ページ数どおり'], ['even', 'そろえる']], 'そろえると、1段にたくさん並びます'),
@@ -376,6 +380,7 @@
         case 'reset':
           if (!window.confirm('本棚の設定を、すべて最初の状態に戻しますか？\n自分で作った段・ピン留め・しまった本の印も外れます（本と書き込みはそのままです）。')) break;
           Object.keys(DEF).forEach(function (k) { cfg[k] = clone(DEF[k]); });
+          App.twoUpChanged();
           var all = await allBooks();
           for (var j = 0; j < all.length; j++) if (all[j].shelf || all[j].pin || all[j].stash) await Store.patchBook(all[j].id, { shelf: undefined, pin: undefined, stash: undefined });
           wallUrl = ''; await Store.delKV('homeWall').catch(function () {});
