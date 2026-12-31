@@ -334,10 +334,12 @@
       if (id) into(id);
     } catch (er) { console.error(er); App.setStatus('スクラップブックを用意できませんでした。もう一度お試しください'); }
   });
-  $('scrapBtn').addEventListener('click', function (e) {
-    var b = e.currentTarget;
-    pick(null, b).catch(function (er) { console.error(er); App.setStatus('スクラップブックの一覧を出せませんでした'); });
-  });
+  // 上のバーのはさみと、集中モードの小さなバーのはさみ
+  function onScissors(e) {
+    pick(null, e.currentTarget).catch(function (er) { console.error(er); App.setStatus('スクラップブックの一覧を出せませんでした'); });
+  }
+  $('scrapBtn').addEventListener('click', onScissors);
+  $('focusScrap').addEventListener('click', onScissors);
 
   /* ---------- 一部を切り抜く ----------
      ペンを紙に当てた所から、離した所までの四角を切り抜く（指はいつもどおり、めくる・動かす）。
