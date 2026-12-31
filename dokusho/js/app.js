@@ -1265,12 +1265,12 @@
   }
 
   /* ページを削除する（n を省くと今のページ）。元のPDFのページも削除できる（Driveの元のPDFへの反映でも、そのページを外す） */
-  function deletePage(n) {
+  function deletePage(n, sure) { // sure: 確かめずに消す（もう確かめてあるとき）
     if (!S.hasFile) return;
     n = n || S.page;
     if (S.total <= 1) { setStatus('最後の1ページは削除できません'); return; }
     var e = S.layout[n - 1];
-    if (!window.confirm(n + 'ページ目を、このスクラップブックから削除しますか？\n書き込みと付箋も一緒に消えます。（元の本はそのままです）')) return;
+    if (!sure && !window.confirm(n + 'ページ目を、このスクラップブックから削除しますか？\n書き込みと付箋も一緒に消えます。（元の本はそのままです）')) return;
     var plan = samePlan(), cur = S.page;
     plan.splice(n - 1, 1);
     var go = Math.min(n, plan.length); plan.forEach(function (p, i) { if (p.from === cur) go = i + 1; });

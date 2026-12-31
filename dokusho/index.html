@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=35">
+<link rel="stylesheet" href="css/app.css?v=36">
 </head>
 <body class="home-on">
 <header>
@@ -63,7 +63,7 @@
 <!-- スクラップの「一部を切り抜く」の最中（js/scrap.js） -->
 <div id="cutBar" hidden><span id="cutText"></span><button id="cutCancel">やめる</button></div>
 <div id="cutBox" hidden></div>
-<div id="pieceBar" hidden><span>中を引っぱると動き、角を引っぱると大きさが変わります（<b id="pieceSize"></b>）</span><button id="pieceReset">元の大きさ</button><button id="pieceDone" class="go">完了</button></div>
+<div id="pieceBar" hidden><span>中で移動・角で大きさ（<b id="pieceSize"></b>）</span><button id="pieceReset">元の大きさ</button><button id="pieceDone" class="go">完了</button></div>
 
 <div id="main">
   <!-- ページ一覧と、付箋の一覧 -->
@@ -261,21 +261,21 @@
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'dokusho/';
 </script>
-<script src="js/store.js?v=35"></script>
-<script src="js/source.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
-<script src="js/toolbar.js?v=35"></script>
-<script src="js/pages.js?v=35"></script>
+<script src="js/store.js?v=36"></script>
+<script src="js/source.js?v=36"></script>
+<script src="js/app.js?v=36"></script>
+<script src="js/toolbar.js?v=36"></script>
+<script src="js/pages.js?v=36"></script>
 <script src="../js/google-auth.js?v=101"></script>
-<script src="js/drive.js?v=35"></script>
-<script src="js/notes.js?v=35"></script>
-<script src="js/scrap.js?v=35"></script>
-<script src="js/sync.js?v=35"></script>
-<script src="js/homeset.js?v=35"></script>
-<script src="js/library.js?v=35"></script>
-<script src="js/quick.js?v=35"></script>
-<script src="js/palette.js?v=35"></script>
-<script src="js/slide.js?v=35"></script>
+<script src="js/drive.js?v=36"></script>
+<script src="js/notes.js?v=36"></script>
+<script src="js/scrap.js?v=36"></script>
+<script src="js/sync.js?v=36"></script>
+<script src="js/homeset.js?v=36"></script>
+<script src="js/library.js?v=36"></script>
+<script src="js/quick.js?v=36"></script>
+<script src="js/palette.js?v=36"></script>
+<script src="js/slide.js?v=36"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 本を開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

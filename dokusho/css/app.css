@@ -1079,19 +1079,25 @@ body.cutting #ink, body.cutting #still, body.cutting #stillUp { cursor: crosshai
 #pieceEd .pe-h[data-h="rt"] { left: 100%; top: 0; cursor: nesw-resize; }
 #pieceEd .pe-h[data-h="lb"] { left: 0; top: 100%; cursor: nesw-resize; }
 #pieceEd .pe-h[data-h="rb"] { left: 100%; top: 100%; cursor: nwse-resize; }
-#pieceBar {
+/* 別のページへ運んでいる切り抜き（指についてくる） */
+#pieceGhost {
+  position: fixed; left: 0; top: 0; z-index: 34; pointer-events: none; opacity: .94; will-change: transform;
+  outline: 2px solid var(--accent); box-shadow: 0 12px 30px rgba(0,0,0,.34);
+}
+#srcMenu { z-index: 31; }
+#pieceBar, #emptyBar {
   position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 33;
   display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); box-sizing: border-box;
   padding: 7px 8px 7px 16px; border-radius: 22px; background: rgba(52,49,44,.94); color: #fff;
   font-size: 13px; line-height: 1.45; box-shadow: 0 8px 22px rgba(52,44,34,.3);
 }
-#pieceBar[hidden] { display: none; }
+#pieceBar[hidden], #pieceBar button[hidden], #emptyBar[hidden] { display: none; }
 #pieceBar b { font-variant-numeric: tabular-nums; }
-#pieceBar button {
+#pieceBar button, #emptyBar button {
   flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: rgba(255,255,255,.18); color: #fff;
   font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation;
 }
-#pieceBar button.go { background: var(--accent); }
+#pieceBar button.go, #emptyBar button.go { background: var(--accent); }
 .menu .item[hidden], #tray .trow.sub button[hidden] { display: none; }
 
 /* 小口のインデックス（「小口に出す」にした付箋。js/quick.js） */

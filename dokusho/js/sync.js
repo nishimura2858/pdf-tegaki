@@ -184,6 +184,14 @@
   /* 送る前に、Drive 側が（ほかのアプリ・端末で）変わっていないか見て、変わっていれば合わせる。
      合わせたら、この端末の記録も書き直して、合わせたあとの記録を返す（変わっていなければ null）
      開いている最中なら、いったん閉じてから合わせる（閉じる前の書き込みも入れて合わせ、あとで開き直す） */
+  // items の中の絵（ページの絵と、そこへ移した切り抜き）を1つずつ直した、新しい items
+  function mapPics(items, fn) {
+    return (items || []).map(function (x) {
+      var y = fn(x);
+      return x.more ? Object.assign({}, y, { more: x.more.map(fn) }) : y;
+    });
+  }
+  function filesOf(items) { return Source.pics(items).map(function (x) { return x.file; }).filter(Boolean); }
   async function mergeRemote(id, rec, token) {
     var dr = rec.drive || {};
     if (!dr.manifest || !dr.md5) return null;
@@ -219,15 +227,17 @@
       });
     } else {
       // スクラップブックのアプリ: この端末の内容 ＋ Drive にだけあるページ（この端末で削除したものは除く）
-      var gone = {}; (rec.trash || []).concat(v.removed.map(function (x) { return x.file; })).forEach(function (f) { if (f) gone[f] = true; });
+      var gone = {}; (rec.trash || []).concat(filesOf(v.removed)).forEach(function (f) { if (f) gone[f] = true; });
       v.items.forEach(function (x, i) { put(x, v.ann, i + 1); });
       R.forEach(function (x, j) { if (!inL[x.id] && !(x.file && gone[x.file])) put(x, mann, j + 1); });
     }
     var name = SCRAP_APP ? rec.name : (m.name || rec.name);
+    drop = Source.pics(drop);
     for (var k = 0; k < drop.length; k++) { await Store.delPage(drop[k].id); Source.forgetImage(drop[k].id); }
     // この端末の記録を、合わせたあとの内容に（並べ替え・削除は items に反映し終えた形にする）
-    var trash = SCRAP_APP ? (rec.trash || []).concat(v.removed.map(function (x) { return x.file; }).filter(Boolean)) : (rec.trash || []);
-    for (var r = 0; r < v.removed.length; r++) { await Store.delPage(v.removed[r].id); Source.forgetImage(v.removed[r].id); }
+    var trash = SCRAP_APP ? (rec.trash || []).concat(filesOf(v.removed)) : (rec.trash || []);
+    var rm = Source.pics(v.removed);
+    for (var r = 0; r < rm.length; r++) { await Store.delPage(rm[r].id); Source.forgetImage(rm[r].id); }
     await Store.putAnn(id, ann);
     await Store.patchBook(id, { name: name, items: items, pages: items.length, trash: trash.length ? trash : undefined,
       editedAt: Math.max(rec.editedAt || 0, +m.editedAt || 0), drive: Object.assign({}, dr, { md5: meta.md5Checksum, name: dr.name }) });
@@ -237,6 +247,7 @@
     var rec = await Store.getBook(id);
     if (!rec || rec.kind !== 'scrap') return;
     var open = S.hasFile && S.key === id;
+    if (open && Scrap.moving()) { scrapChanged(id, 3000); return; } // 切り抜きを運んでいる最中: 置いてから送る
     if (open) App.flushSave();
     var ann = open ? App.exportData() : await Store.getAnn(id);
     var v = Scrap.view(rec, ann);
@@ -259,25 +270,26 @@
       if (f.name !== rec.name) await DriveX.rename(folder, rec.name, token);
     } else if (dr.name !== rec.name) await DriveX.rename(folder, rec.name, token);
     // まだ送っていないページの絵
-    var files = {};
-    for (var i = 0; i < v.items.length; i++) {
-      var it = v.items[i];
+    var files = {}, pageNo = {}, all = Source.pics(v.items);
+    v.items.forEach(function (x, j) { Source.pics([x]).forEach(function (y) { pageNo[y.id] = j; }); });
+    for (var i = 0; i < all.length; i++) {
+      var it = all[i];
       if (it.file) continue;
       var pr = await Store.getPage(it.id);
       if (!pr || !pr.data) continue;
-      var up = await DriveX.uploadPage(folder, pageName(it, i), it.id, pr.data, token);
+      var up = await DriveX.uploadPage(folder, pageName(it, pageNo[it.id]), it.id, pr.data, token);
       files[it.id] = up.id;
       await Store.patchBook(id, function (r) { // 送るたびに覚える（途中で止まっても、続きから送れるように）
-        return { items: (r.items || []).map(function (x) { return x.id === it.id ? Object.assign({}, x, { file: up.id }) : x; }) };
+        return { items: mapPics(r.items, function (x) { return x.id === it.id ? Object.assign({}, x, { file: up.id }) : x; }) };
       });
     }
     // 削除したページの絵は、Driveのゴミ箱へ
-    var trash = (rec.trash || []).concat(v.removed.map(function (x) { return x.file; }).filter(Boolean));
+    var trash = (rec.trash || []).concat(filesOf(v.removed));
     for (var k = 0; k < trash.length; k++) await DriveX.trash(trash[k], token);
     // 並び・出典・書き込み
     var man = JSON.stringify({
       version: 1, id: id, name: rec.name, editedAt: editedAt, savedAt: Date.now(),
-      items: v.items.map(function (x) { return files[x.id] ? Object.assign({}, x, { file: files[x.id] }) : x; }),
+      items: mapPics(v.items, function (x) { return files[x.id] ? Object.assign({}, x, { file: files[x.id] }) : x; }),
       ann: { pages: v.ann.pages || {}, notes: v.ann.notes || {} }
     });
     var res = null, mid = dr.manifest;
@@ -350,8 +362,8 @@
           addedAt: Date.now(), editedAt: +m.editedAt || 0, drive: drive });
       } else if (!rec.dirty) {
         rec = await Scrap.normalize(id);
-        var keep = {}; items.forEach(function (x) { keep[x.id] = true; });
-        for (var k = 0; k < rec.items.length; k++) if (!keep[rec.items[k].id]) await Store.delPage(rec.items[k].id);
+        var keep = {}, had = Source.pics(rec.items); Source.pics(items).forEach(function (x) { keep[x.id] = true; });
+        for (var k = 0; k < had.length; k++) if (!keep[had[k].id]) await Store.delPage(had[k].id);
         await Store.putAnn(id, { version: 1, pages: mann.pages || {}, notes: mann.notes || {} });
         await Store.patchBook(id, { name: m.name || rec.name, items: items, pages: items.length, editedAt: +m.editedAt || rec.editedAt, drive: drive });
       } else if (!SCRAP_APP) {
@@ -376,13 +388,13 @@
     for (var id2 in local) {
       var b = local[id2];
       if (seen[id2] || !b.drive) continue;
-      if (!SCRAP_APP && (b.items || []).every(function (y) { return !!y.file; })) {
+      if (!SCRAP_APP && Source.pics(b.items).every(function (y) { return !!y.file; })) {
         await Store.removeScrap(id2);
-        (b.items || []).forEach(function (y) { Source.forgetImage(y.id); });
+        Source.pics(b.items).forEach(function (y) { Source.forgetImage(y.id); });
         continue;
       }
       await Store.patchBook(id2, function (x) {
-        return { drive: undefined, dirty: true, items: (x.items || []).map(function (y) { var z = Object.assign({}, y); delete z.file; return z; }) };
+        return { drive: undefined, dirty: true, items: mapPics(x.items, function (y) { var z = Object.assign({}, y); delete z.file; return z; }) };
       });
     }
     pushScraps();

@@ -8,6 +8,7 @@
    - 「PDFにして共有」で、書き込みと出典つきのPDFにできる
    記録（Store の books、kind: 'scrap'）: { id, name, items: [{ id, w, h, from: { book, name, page }, at, file }], … }
    - items は写した順。並べ替え・削除は、開いている間は書き込みデータの layout に持ち、次に開くときに items に反映する
+   - 切り抜きは、別のページへ移して、1枚にいくつも並べられる。移した切り抜きは、行き先の items の more に入る（Source.pieces）
    ページの絵（Store の pages）: { id, scrap, data: JPEG, w, h } */
 (function () {
   'use strict';
@@ -58,7 +59,7 @@
     gone.push({ id: id, folder: b.drive && b.drive.folder || '' });
     await Store.putKV('scrap:gone', gone);
     await Store.removeScrap(id);
-    (b.items || []).forEach(function (it) { Source.forgetImage(it.id); });
+    Source.pics(b.items).forEach(function (it) { Source.forgetImage(it.id); });
     App.setStatus('スクラップブック「' + b.name + '」を削除しました');
     touched(id);
   }
@@ -82,8 +83,9 @@
     if (!rec || rec.kind !== 'scrap' || isOpen(id)) return rec;
     var ann = await Store.getAnn(id), v = view(rec, ann);
     if (!v.changed) return rec;
-    for (var i = 0; i < v.removed.length; i++) { await Store.delPage(v.removed[i].id); Source.forgetImage(v.removed[i].id); }
-    var trash = (rec.trash || []).concat(v.removed.map(function (it) { return it.file; }).filter(Boolean));
+    var rm = Source.pics(v.removed);
+    for (var i = 0; i < rm.length; i++) { await Store.delPage(rm[i].id); Source.forgetImage(rm[i].id); }
+    var trash = (rec.trash || []).concat(rm.map(function (it) { return it.file; }).filter(Boolean));
     await Store.putAnn(id, v.ann);
     await Store.patchBook(id, { items: v.items, pages: v.items.length, trash: trash.length ? trash : undefined });
     return Store.getBook(id);
@@ -99,7 +101,8 @@
     }
     // ほかの端末で入れたページの絵が、この端末にまだなければ、Driveから取る
     var have = {}; (await Store.pageKeys(id)).forEach(function (k) { have[k] = true; });
-    var miss = rec.items.filter(function (it) { return !have[it.id]; });
+    var need = rec.items.reduce(function (a, it) { return a.concat(Source.pieces(it)); }, []);
+    var miss = need.filter(function (q) { return !have[q.id]; });
     if (miss.length) {
       App.setStatus('スクラップブックのページを、Driveから取っています…');
       if (!window.Sync || !(await Sync.fetchPages(rec, miss))) {
@@ -116,11 +119,39 @@
   // 開いているスクラップブックの n ページ目の、元の本とページ
   function sourceOf(n) {
     if (!S.hasFile || S.kind !== 'scrap') return null;
-    var e = App.pageEntry(n), it = curItems[e.src - 1];
-    return it && it.from ? it.from : null;
+    return sourcesOf(n)[0] || null;
   }
-  async function openSource(n) {
-    var f = sourceOf(n); if (!f) return;
+  // 切り抜きをいくつか並べたページでは、出典もいくつかある（同じページからのものは1つに）
+  function sourcesOf(n) {
+    var it = itemAt(n), seen = {};
+    return !it ? [] : Source.pieces(it).map(function (q) { return q.from; }).filter(function (f) {
+      var k = f && (f.book || '') + '|' + f.name + '|' + f.page;
+      if (!f || seen[k]) return false;
+      return (seen[k] = true);
+    });
+  }
+  function sourceText(n) {
+    var l = sourcesOf(n);
+    return l.length ? '「' + l[0].name + '」' + l[0].page + 'ページ' + (l.length > 1 ? ' ほか' + (l.length - 1) + 'つ' : '') + ' ›' : '';
+  }
+  var srcMenu = document.createElement('div'), srcList = [];
+  srcMenu.className = 'pop menu'; srcMenu.id = 'srcMenu';
+  document.body.appendChild(srcMenu);
+  srcMenu.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-src]'); if (!b) return;
+    App.toolbar.closePops();
+    openFrom(srcList[+b.dataset.src]);
+  });
+  function openSource(n) {
+    var l = sourcesOf(n);
+    if (l.length < 2) { if (l[0]) openFrom(l[0]); return; }
+    srcList = l;
+    srcMenu.innerHTML = '<div class="mhead">どの切り抜きの、元のページを開きますか？</div>' + l.map(function (f, i) {
+      return '<button class="item" data-src="' + i + '">「' + esc(f.name) + '」' + esc(f.page) + 'ページ</button>';
+    }).join('');
+    App.toolbar.showPop(srcMenu, chip.offsetWidth ? chip : $('moreBtn'));
+  }
+  async function openFrom(f) {
     if (SCRAP_APP) { askOriginal(f); return; }
     if (f.app === 'note') { App.setStatus('このページは、手書きノートの「' + f.name + '」' + f.page + 'ページから入れました'); return; }
     var b = await Store.getBook(f.book);
@@ -187,9 +218,9 @@
   // 右下に、いまのページの出典を出す（押すと元の本へ）
   var chip = $('srcChip');
   function showSource() {
-    var f = sourceOf(S.page);
-    chip.hidden = !f;
-    if (f) chip.textContent = '「' + f.name + '」' + f.page + 'ページ ›';
+    var t = sourceText(S.page);
+    chip.hidden = !t;
+    if (t) chip.textContent = t;
   }
   App.on('page', showSource); App.on('open', showSource); App.on('layout', showSource);
   App.on('close', function () { chip.hidden = true; });
@@ -448,15 +479,17 @@
     if (!S.hasFile || S.kind !== 'scrap') return null;
     var e = App.pageEntry(n); return e ? curItems[e.src - 1] || null : null;
   }
-  function isBw(n) { var it = itemAt(n); return !!(it && it.bw); }
+  function isBw(n) { var it = itemAt(n), l = it ? Source.pieces(it) : []; return l.length > 0 && l.every(function (q) { return q.bw; }); }
   async function setBw(n, on) {
     var it = itemAt(n); if (!it) return;
     var sid = S.key, id = it.id;
-    if (on) it.bw = true; else delete it.bw;
+    // 切り抜きをいくつか並べたページでは、全部まとめて
+    var mark = function (q) { if (on) q.bw = true; else delete q.bw; };
+    [it].concat(it.more || []).forEach(mark);
     await Store.patchBook(sid, function (r) {
       return { items: (r.items || []).map(function (x) {
         if (x.id !== id) return x;
-        var y = Object.assign({}, x); if (on) y.bw = true; else delete y.bw; return y;
+        var y = clone(x); [y].concat(y.more || []).forEach(mark); return y;
       }), dirty: true, editedAt: Date.now() };
     });
     touched(sid);
@@ -506,10 +539,15 @@
   /* ---------- 切り抜きを動かす・大きさを変える（スクラップブックの中で） ----------
      切り抜きの上の書き込み・付箋も一緒に動く（始めたときに、切り抜きの中にあったもの）。
      動かしている間は、紙の絵を隠して、切り抜きの絵（pv）を動かして見せる。終えたら item.box を保存して描き直す */
-  function isPiece(n) { var it = itemAt(n); return !!(it && it.box); }
+  function isPiece(n) { return !!topPiece(n); }
+  // そのページの、動かせる切り抜き（ページ全体を写した絵は動かせない）。x, y があれば、その場所にあるもの。重なっていたら、いちばん上
+  function topPiece(n, x, y) {
+    var it = itemAt(n);
+    return it ? Source.pieces(it).filter(function (q) { return q.box && (x === undefined || inBox(q.box, x, y)); }).pop() || null : null;
+  }
   var pe = null, peEl = $('pieceEd'), peBox = peEl.querySelector('.pe-box'), peBar = $('pieceBar');
   function inBox(b, x, y) { return x >= b.x - 0.01 && x <= b.x + b.w + 0.01 && y >= b.y - 0.01 && y <= b.y + b.h + 0.01; }
-  async function editPiece(n) {
+  async function editPiece(n, p) { // p: どの切り抜きか（省くと、いちばん上）
     if (pe) await donePiece();
     if (!isPiece(n) || App.busy()) return;
     if (!App.focusPage(n)) { // 見えていないページ: そのページへ行ってから
@@ -519,9 +557,12 @@
     }
     App.toolbar.closePops();
     if (window.Quick) Quick.hideTray(true);
-    var it = itemAt(S.page), img = await Source.pageImage(it.id, !!it.bw);
-    var b0 = clone(it.box), st0 = clone(S.strokes[S.page] || []), nt0 = clone(S.notes[S.page] || []);
-    pe = { n: S.page, it: it, img: img, b0: b0, b: clone(b0), st0: st0, nt0: nt0,
+    var it = itemAt(S.page), ps = Source.pieces(it);
+    if (!p || ps.indexOf(p) < 0) p = topPiece(S.page);
+    var pn = S.page, ims = await Promise.all(ps.map(function (q) { return Source.pageImage(q.id, !!q.bw); }));
+    if (S.page !== pn || pe || ca || !S.hasFile) return;
+    var b0 = clone(p.box), st0 = clone(S.strokes[S.page] || []), nt0 = clone(S.notes[S.page] || []);
+    pe = { n: S.page, it: it, p: p, ps: ps, ims: ims, b0: b0, b: clone(b0), st0: st0, nt0: nt0,
       selS: st0.map(function (s) {
         if (!s || s.tool === 'image' || !s.points || !s.points.length) return false;
         var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -536,6 +577,7 @@
     $('pdfc').style.visibility = 'hidden';
     var hp = $('hipdf'); if (hp) hp.style.visibility = 'hidden';
     peEl.hidden = false; peBar.hidden = false;
+    peNew.hidden = ps.length < 2;
     document.body.classList.add('piece-on');
     drawPiece();
   }
@@ -546,50 +588,53 @@
     if (pv.width !== W || pv.height !== H) { pv.width = W; pv.height = H; }
     var x = pv.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    x.drawImage(pe.img, b.x * W, b.y * H, b.w * W, b.h * H);
+    Source.drawPieces(x, pe.ps.map(function (q) { return q === pe.p ? { box: b } : q; }), pe.ims, W, H);
     peBox.style.left = (b.x * 100) + '%'; peBox.style.top = (b.y * 100) + '%';
     peBox.style.width = (b.w * 100) + '%'; peBox.style.height = (b.h * 100) + '%';
-    $('pieceSize').textContent = Math.round(b.w / pe.it.cut.w * 100) + '%';
+    $('pieceSize').textContent = Math.round(b.w / pe.p.cut.w * 100) + '%';
     // 書き込み・付箋も一緒に
-    var b0 = pe.b0, k = b.w / b0.w, n = pe.n;
-    S.strokes[n] = pe.st0.map(function (s, i) {
-      if (!pe.selS[i]) return s;
-      var y = clone(s);
-      y.points = s.points.map(function (p) { return mapPt(p, b0, b); });
-      y.width = Math.round(Math.max(0.5, Math.min(200, (+s.width || 4) * k)) * 100) / 100;
-      return y;
-    });
-    S.notes[n] = pe.nt0.map(function (t, i) {
-      if (!pe.selN[i]) return t;
-      var y = clone(t), p = mapPt([t.x, t.y], b0, b), tk = +t.k >= 0.5 && +t.k <= 2 ? +t.k : 1;
-      y.x = p[0]; y.y = p[1];
-      tk = Math.max(0.5, Math.min(2, Math.round(tk * k * 20) / 20));
-      if (tk === 1) delete y.k; else y.k = tk;
-      return y;
-    });
+    var n = pe.n;
+    S.strokes[n] = pe.st0.map(function (s, i) { return pe.selS[i] ? moveStroke(s, pe.b0, b) : s; });
+    S.notes[n] = pe.nt0.map(function (t, i) { return pe.selN[i] ? moveNote(t, pe.b0, b) : t; });
     if (!S.notes[n].length) delete S.notes[n];
     App.drawInk();
   }
-  async function donePiece() {
-    var p = pe; if (!p) return;
-    pe = null;
+  // 四角 b0 の中の書き込み・付箋を、四角 b へ（大きさも合わせる）
+  function moveStroke(s, b0, b) {
+    var y = clone(s);
+    y.points = s.points.map(function (p) { return mapPt(p, b0, b); });
+    y.width = Math.round(Math.max(0.5, Math.min(200, (+s.width || 4) * b.w / b0.w)) * 100) / 100;
+    return y;
+  }
+  function moveNote(t, b0, b) {
+    var y = clone(t), p = mapPt([t.x, t.y], b0, b), tk = +t.k >= 0.5 && +t.k <= 2 ? +t.k : 1;
+    y.x = p[0]; y.y = p[1];
+    tk = Math.max(0.5, Math.min(2, Math.round(tk * b.w / b0.w * 20) / 20));
+    if (tk === 1) delete y.k; else y.k = tk;
+    return y;
+  }
+  // 編集の表示を終える。戻り値: 紙の絵を元どおり見せる（描き直してから呼ぶと、ちらつかない）
+  function leavePiece() {
+    var pv = pe.pv;
+    pe = null; pd = null;
     peEl.hidden = true; peBar.hidden = true;
     document.body.classList.remove('piece-on');
-    var b = p.b, same = ['x', 'y', 'w', 'h'].every(function (k) { return Math.abs(b[k] - p.b0[k]) < 1e-4; });
-    function show() {
+    return function () {
+      if (pv.parentNode) pv.remove();
+      if (pe) return; // もう次の切り抜きを動かし始めている
       $('pdfc').style.visibility = ''; var hp = $('hipdf'); if (hp) hp.style.visibility = '';
-      if (p.pv.parentNode) p.pv.remove();
-    }
+    };
+  }
+  async function donePiece() {
+    var p = pe; if (!p) return;
+    var show = leavePiece();
+    var b = p.b, same = ['x', 'y', 'w', 'h'].every(function (k) { return Math.abs(b[k] - p.b0[k]) < 1e-4; });
     if (same) { S.strokes[p.n] = p.st0; S.notes[p.n] = p.nt0; if (!p.nt0.length) delete S.notes[p.n]; App.drawInk(); show(); return; }
     var box = { x: r4(b.x), y: r4(b.y), w: r4(b.w), h: r4(b.h) };
-    p.it.box = box;
+    p.p.box = box;
     S.undo = []; S.redo = []; // 切り抜きの場所は取り消せないので、書き込みの取り消しとずれないように履歴を消す
     App.commit(p.n);
-    var sid = S.key, id = p.it.id;
-    await Store.patchBook(sid, function (r) {
-      return { items: (r.items || []).map(function (x) { return x.id === id ? Object.assign({}, x, { box: box }) : x; }), dirty: true, editedAt: Date.now() };
-    });
-    touched(sid);
+    await patchItems(S.key, function (items) { setBox(items, p.p.id, box); });
     try { await App.repaint(p.n); } catch (e) {}
     show();
   }
@@ -599,7 +644,11 @@
     if (!pe || pd) return;
     e.preventDefault();
     var h = e.target.closest('.pe-h'), r = App.wrap.getBoundingClientRect();
-    if (!h && !e.target.closest('.pe-box')) return;
+    if (!h && !e.target.closest('.pe-box')) { // 同じページの、ほかの切り抜きを押した: そちらに切りかえる
+      var o = topPiece(pe.n, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), n = pe.n;
+      if (o && o !== pe.p) donePiece().then(function () { return editPiece(n, o); });
+      return;
+    }
     pd = { id: e.pointerId, h: h ? h.dataset.h : '', x: e.clientX, y: e.clientY, r: r, b: clone(pe.b) };
     try { peEl.setPointerCapture(e.pointerId); } catch (er) {}
   });
@@ -608,6 +657,7 @@
     e.preventDefault();
     var r = pd.r, b = pd.b, dx = (e.clientX - pd.x) / r.width, dy = (e.clientY - pd.y) / r.height, nb;
     if (!pd.h) {
+      if (leaving(e.clientX, e.clientY)) { startCarry(e.clientX, e.clientY, pd.x, pd.y, r, b, e.pointerId); return; }
       nb = { x: Math.max(0, Math.min(1 - b.w, b.x + dx)), y: Math.max(0, Math.min(1 - b.h, b.y + dy)), w: b.w, h: b.h };
     } else {
       // つかんだ角の反対の角を止めて、縦横の比を変えずに広げる・縮める
@@ -627,16 +677,16 @@
   $('pieceDone').addEventListener('click', function () { donePiece(); });
   $('pieceReset').addEventListener('click', function () { // 切り抜いたときの大きさに戻す（まん中はそのまま）
     if (!pe) return;
-    var c = pe.it.cut, b = pe.b, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    var c = pe.p.cut, b = pe.b, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     pe.b = { x: Math.max(0, Math.min(1 - c.w, cx - c.w / 2)), y: Math.max(0, Math.min(1 - c.h, cy - c.h / 2)), w: c.w, h: c.h };
     drawPiece();
   });
   // 切り抜きを指で長押しすると、そのままつかんで動かせる（離すと、そこに置いて保存する）
   App.hooks.hold = function (cx, cy) {
-    if (S.kind !== 'scrap' || pe || App.busy()) return null;
+    if (S.kind !== 'scrap' || pe || ca || App.busy()) return null;
     var at = App.pageAt(cx, cy); if (!at || !isPiece(at.n)) return null;
-    var r = at.rect, b = itemAt(at.n).box;
-    if (!inBox(b, (cx - r.left) / r.width, (cy - r.top) / r.height)) return null;
+    var r = at.rect, grabbed = topPiece(at.n, (cx - r.left) / r.width, (cy - r.top) / r.height);
+    if (!grabbed) return null;
     var g = { x: cx, y: cy, last: null, end: null, b: null, r: null, raf: 0 };
     function apply() {
       g.raf = 0;
@@ -651,26 +701,280 @@
       var moved = pe && ['x', 'y'].some(function (k) { return Math.abs(pe.b[k] - pe.b0[k]) > 1e-4; });
       donePiece().then(function () { if (moved) App.setStatus('切り抜きを動かしました'); });
     }
-    editPiece(at.n).then(function () {
+    editPiece(at.n, grabbed).then(function () {
       if (!pe) return;
       g.b = clone(pe.b); g.r = App.wrap.getBoundingClientRect();
       peEl.classList.add('held'); peBar.hidden = true;
-      if (g.end) finish(); else { App.setStatus('指を動かして、置きたい所で離してください'); apply(); }
+      // 絵の用意を待っている間に、もう別のページまで動かしていた
+      if (g.last && g.end !== 'cancel' && leaving(g.last.clientX, g.last.clientY)) {
+        startCarry(g.last.clientX, g.last.clientY, g.x, g.y, g.r, g.b, null);
+        if (g.end) endCarry(false);
+        return;
+      }
+      if (g.end) finish(); else { App.setStatus('置きたい所で離してください。画面の端まで持っていくと、ページがめくれます'); apply(); }
     });
     return {
       move: function (pt, e) {
         g.last = { clientX: e.clientX, clientY: e.clientY };
+        if (ca) { moveCarry(e.clientX, e.clientY); return; }
+        if (g.b && pe && leaving(e.clientX, e.clientY)) {
+          if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
+          startCarry(e.clientX, e.clientY, g.x, g.y, g.r, g.b, null); return;
+        }
         if (g.b && !g.raf) g.raf = requestAnimationFrame(apply);
       },
       up: function (e) {
         peEl.classList.remove('held');
+        if (ca) { endCarry(!!e && e.type === 'pointercancel'); return; }
         g.end = e && e.type === 'pointercancel' ? 'cancel' : 'up';
         if (g.b) finish();
       }
     };
   };
+
+  /* ---------- 切り抜きを、別のページへ ----------
+     つかんだまま、見開きのもう片方か、画面の端まで持っていくと、紙から離れて指についてくる（ca）。
+     端で少し待つとページがめくれ、離した所のページに貼る。移した切り抜きは、行き先の item.more に入る。
+     もとの紙は残す（切り抜きがなくなったら it.gone）。空になったら、消すかどうかを聞く */
+  var ca = null, EDGE = 44;
+  // 開いている並び（curItems）と、端末の記録（items。送ったファイルの id も入っている）の両方を、同じやり方で直す
+  async function patchItems(sid, fn) {
+    await Store.patchBook(sid, function (r) {
+      var items = clone(r.items || []); fn(items);
+      return { items: items, dirty: true, editedAt: Date.now() };
+    });
+    touched(sid);
+  }
+  function setBox(items, id, box) { Source.pics(items).forEach(function (q) { if (q.id === id) q.box = box; }); }
+  function byId(items, id) { return items.filter(function (x) { return x.id === id; })[0]; }
+  // id の切り抜きをページから外す。外した記録を返す（もとからの絵なら、紙だけ残す）
+  function takeOut(it, id) {
+    if (it.id === id) { it.gone = true; return it; }
+    var q = (it.more || []).filter(function (x) { return x.id === id; })[0];
+    if (q) { it.more = it.more.filter(function (x) { return x !== q; }); if (!it.more.length) delete it.more; }
+    return q;
+  }
+  function edgeDir(x, y) {
+    var r = App.stage.getBoundingClientRect();
+    if (S.vert) return y < r.top + EDGE ? -1 : y > r.bottom - EDGE ? 1 : 0;
+    return x < r.left + EDGE ? -1 : x > r.right - EDGE ? 1 : 0;
+  }
+  function leaving(x, y) {
+    if (S.total < 2) return false;
+    var at = App.pageAt(x, y);
+    return !!edgeDir(x, y) || !!(at && at.n !== pe.n);
+  }
+  // x0, y0: つかんだ場所。r, b: そのときの紙と切り抜きの場所。pid: 編集の画面から引っぱったときの指
+  function startCarry(x, y, x0, y0, r, b, pid) {
+    var p = pe, d = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(r.width * d), H = Math.round(r.height * d);
+    var on = function (sel) { return function (s, i) { return sel[i]; }; }, off = function (sel) { return function (s, i) { return !sel[i]; }; };
+    // 指についてくる絵: 切り抜き＋その上の書き込み・付箋
+    var full = document.createElement('canvas'), fx = full.getContext('2d'), bb = pe.b;
+    full.width = W; full.height = H;
+    Source.drawPieces(fx, [{ box: bb }], [p.ims[p.ps.indexOf(p.p)]], W, H);
+    App.drawList(fx, S.strokes[p.n].filter(on(p.selS)), W, H);
+    var nt = (S.notes[p.n] || []).filter(on(p.selN));
+    if (nt.length && App.hooks.drawNotes) App.hooks.drawNotes(fx, nt, W, H);
+    var g = document.createElement('canvas'), gw = Math.max(1, Math.round(bb.w * W)), gh = Math.max(1, Math.round(bb.h * H));
+    g.id = 'pieceGhost'; g.width = gw; g.height = gh;
+    g.getContext('2d').drawImage(full, -bb.x * W, -bb.y * H);
+    full.width = full.height = 0;
+    g.style.width = bb.w * r.width + 'px'; g.style.height = bb.h * r.height + 'px';
+    document.body.appendChild(g);
+    ca = { sid: S.key, n: p.n, it: p.it, p: p.p, b: clone(bb), b0: p.b0, st0: p.st0, nt0: p.nt0, inS: p.st0.filter(on(p.selS)), inN: p.nt0.filter(on(p.selN)),
+      g: g, w: bb.w * r.width, h: bb.h * r.height, dx: x0 - r.left - b.x * r.width, dy: y0 - r.top - b.y * r.height,
+      was: { gone: p.it.gone, more: p.it.more }, timer: 0, dir: 0, pid: pid };
+    // もとの紙から外して見せる（保存は、置いたときに）
+    var show = leavePiece();
+    peEl.classList.remove('held');
+    S.strokes[ca.n] = p.st0.filter(off(p.selS));
+    S.notes[ca.n] = p.nt0.filter(off(p.selN)); if (!S.notes[ca.n].length) delete S.notes[ca.n];
+    takeOut(ca.it, ca.p.id);
+    Promise.resolve(App.repaint(ca.n)).then(show, show);
+    if (pid !== null) {
+      window.addEventListener('pointermove', caMove, true);
+      window.addEventListener('pointerup', caUp, true);
+      window.addEventListener('pointercancel', caUp, true);
+    }
+    moveCarry(x, y);
+  }
+  function caMove(e) { if (ca && e.pointerId === ca.pid) { e.preventDefault(); moveCarry(e.clientX, e.clientY); } }
+  function caUp(e) { if (ca && e.pointerId === ca.pid) endCarry(e.type === 'pointercancel'); }
+  function moveCarry(x, y) {
+    if (!ca || ca.end) return;
+    ca.x = x; ca.y = y;
+    ca.g.style.transform = 'translate3d(' + (x - ca.dx) + 'px,' + (y - ca.dy) + 'px,0)';
+    var dir = edgeDir(x, y);
+    if (dir === ca.dir) return;
+    ca.dir = dir; clearTimeout(ca.timer);
+    if (dir) ca.timer = setTimeout(carryTurn, 600);
+  }
+  // 端で待っている間、ページをめくる（待ち続けると、続けてめくれる）
+  function carryTurn() {
+    if (!ca || ca.end || !ca.dir) return;
+    var ps = shownPages(), to = ca.dir > 0 ? ps[ps.length - 1] + 1 : ps[0] - 1;
+    if (to < 1 || to > S.total) { App.setStatus(ca.dir > 0 ? 'これが最後のページです' : 'これが最初のページです'); return; }
+    ca.timer = setTimeout(carryTurn, 1100);
+    App.goPage(to);
+  }
+  function stopCarry() {
+    window.removeEventListener('pointermove', caMove, true);
+    window.removeEventListener('pointerup', caUp, true);
+    window.removeEventListener('pointercancel', caUp, true);
+    clearTimeout(ca.timer); ca.end = true;
+  }
+  function putBack(c) { // もとの紙に戻す
+    if (c.was.gone) c.it.gone = true; else delete c.it.gone;
+    if (c.was.more) c.it.more = c.was.more; else delete c.it.more;
+  }
+  async function endCarry(cancel) {
+    var c = ca; if (!c || c.end) return;
+    stopCarry();
+    var n = 0, box = null, id = c.p.id, made = '';
+    try {
+      if (!cancel) {
+        // 紙を描き直している間は、隣のページが分からない（番号が -1）ので、少し待つ
+        for (var w = 0; w < 20 && !App.pageAt(c.x, c.y) && (App.stillPage() < 0 || (S.vert && w < 6)); w++) await new Promise(function (r) { setTimeout(r, 50); });
+        if (S.key !== c.sid || !S.hasFile) return;
+        // 指の下のページ（なければ、切り抜きのまん中の下。それもなければ今のページ）
+        var gx = c.x - c.dx, gy = c.y - c.dy;
+        var at = App.pageAt(c.x, c.y) || App.pageAt(gx + c.w / 2, gy + c.h / 2) || { n: S.page, rect: App.wrap.getBoundingClientRect() };
+        n = at.n;
+        var to = itemAt(n), kw = c.it.w / to.w, kh = c.it.h / to.h, b = c.b;
+        // 紙の大きさが違っても、切り抜きの大きさは変えない（紙より大きいときだけ、入るまで縮める）
+        var bw = b.w * kw, bh = b.h * kh, f = Math.min(1, 1 / bw, 1 / bh); bw *= f; bh *= f;
+        box = { x: r4(Math.max(0, Math.min(1 - bw, (gx - at.rect.left) / at.rect.width))), y: r4(Math.max(0, Math.min(1 - bh, (gy - at.rect.top) / at.rect.height))), w: r4(bw), h: r4(bh) };
+      }
+      if (cancel || n === c.n) { // 同じページに置いた・取り消された
+        putBack(c);
+        if (cancel) box = c.b0;
+        c.p.box = box;
+        S.strokes[c.n] = c.st0.map(function (s) { return c.inS.indexOf(s) >= 0 ? moveStroke(s, c.b0, box) : s; });
+        S.notes[c.n] = c.nt0.map(function (t) { return c.inN.indexOf(t) >= 0 ? moveNote(t, c.b0, box) : t; });
+        if (!S.notes[c.n].length) delete S.notes[c.n];
+        S.undo = []; S.redo = [];
+        App.commit(c.n);
+        await patchItems(c.sid, function (items) { setBox(items, id, box); });
+        await App.repaint(c.n);
+        return;
+      }
+      var main = c.p === c.it, nid = id;
+      if (main) { // ページの絵は、そのページのもの。切り抜きとして移すときは、写しを作る
+        var pr = await Store.getPage(id);
+        if (!pr || !pr.data) throw new Error('page_missing');
+        nid = made = Source.rid('p');
+        await Store.putPage({ id: nid, scrap: c.sid, data: pr.data, w: pr.w, h: pr.h, at: Date.now() });
+        if (S.key !== c.sid || !S.hasFile) throw new Error('closed');
+      }
+      var cs = Math.min(1, 1 / (c.p.cut.w * kw), 1 / (c.p.cut.h * kh));
+      var cut = Object.assign({}, c.p.cut, { w: r4(c.p.cut.w * kw * cs), h: r4(c.p.cut.h * kh * cs) }), toId = to.id, fromId = c.it.id;
+      var make = function (q) { // q: もとの記録
+        var y = { id: nid, w: q.w, h: q.h, cut: cut, box: box, from: q.from, at: q.at };
+        if (q.bw) y.bw = true;
+        if (!main && q.file) y.file = q.file;
+        return clone(y);
+      };
+      var mv = function (items) {
+        var A = byId(items, fromId), B = byId(items, toId); if (!A || !B) return;
+        var q = takeOut(A, id); if (q) B.more = (B.more || []).concat([make(q)]);
+      };
+      await patchItems(c.sid, mv);
+      if (S.key !== c.sid || !S.hasFile) return;
+      to.more = (to.more || []).concat([make(c.p)]);
+      S.strokes[n] = (S.strokes[n] || []).concat(c.inS.map(function (s) { return moveStroke(s, c.b0, box); }));
+      var nt = (S.notes[n] || []).concat(c.inN.map(function (t) { return moveNote(t, c.b0, box); }));
+      if (nt.length) S.notes[n] = nt;
+      S.undo = []; S.redo = [];
+      App.commit(c.n); App.commit(n); App.flushSave();
+      await App.repaint(n);
+      // 右下の出典などを、置いたページのものに（見開きのもう片方は、描き終わってから入れかえられる）
+      for (var t = 0; S.spread && S.page !== n && t < 8 && !App.focusPage(n); t++) await new Promise(function (r) { setTimeout(r, 60); });
+      App.setStatus('切り抜きを' + n + 'ページ目に移しました');
+      if (!Source.pieces(c.it).length && !(S.strokes[c.n] || []).length && !(S.notes[c.n] || []).length) askEmpty(c.it, c.n);
+      showSource(); markPiece(); markBw();
+    } catch (e) {
+      console.error(e);
+      if (made) Store.delPage(made).catch(function () {});
+      if (S.key === c.sid && S.hasFile) { // もとに戻す
+        putBack(c); S.strokes[c.n] = c.st0; if (c.nt0.length) S.notes[c.n] = c.nt0;
+        App.commit(c.n); App.repaint(c.n);
+      }
+      App.setStatus('切り抜きを移せませんでした（端末の空きが足りない可能性があります）');
+    } finally { c.g.remove(); if (ca === c) ca = null; }
+  }
+  // 空になったページを、消すか残すか
+  var eb = document.createElement('div'), ebIt = null, ebT = 0;
+  eb.id = 'emptyBar'; eb.hidden = true;
+  eb.innerHTML = '<span></span><button data-eb="keep">残す</button><button data-eb="del" class="go">ページを消す</button>';
+  document.body.appendChild(eb);
+  function hideEmpty() { eb.hidden = true; ebIt = null; clearTimeout(ebT); }
+  function askEmpty(it, n) {
+    ebIt = it; eb.firstChild.textContent = n + 'ページ目が空になりました';
+    eb.hidden = false; clearTimeout(ebT); ebT = setTimeout(hideEmpty, 20000);
+  }
+  eb.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-eb]'); if (!b) return;
+    var it = ebIt; hideEmpty();
+    if (b.dataset.eb !== 'del' || !it) return;
+    for (var n = 1; n <= S.total; n++) if (itemAt(n) === it) {
+      if (!Source.pieces(it).length && !(S.strokes[n] || []).length && !(S.notes[n] || []).length) App.deletePage(n, true);
+      return;
+    }
+  });
+  App.on('layout', hideEmpty); App.on('close', hideEmpty);
+
+  // 何枚か並べたページの切り抜きを1つ、すぐ後ろの新しいページへ分ける（並びが変わるので、開き直す）
+  var peNew = document.createElement('button');
+  peNew.id = 'pieceNew'; peNew.textContent = '新しいページへ'; peNew.hidden = true;
+  peBar.insertBefore(peNew, $('pieceDone'));
+  var splitting = false;
+  peNew.addEventListener('click', async function () {
+    if (!pe || splitting) return;
+    splitting = true;
+    try {
+      var n = pe.n, it = pe.it, p = pe.p, sid = S.key, selS = pe.selS, selN = pe.selN, main = p === it, nid = p.id;
+      await donePiece();
+      if (main) {
+        var pr = await Store.getPage(p.id);
+        if (!pr || !pr.data) throw new Error('page_missing');
+        nid = Source.rid('p');
+        await Store.putPage({ id: nid, scrap: sid, data: pr.data, w: pr.w, h: pr.h, at: Date.now() });
+      }
+      if (S.key !== sid || !S.hasFile) return;
+      var st = S.strokes[n] || [], nt = S.notes[n] || [];
+      App.flushSave();
+      var ann = clone(App.exportData()), pages = {}, notes = {};
+      var lay = ann.layout && ann.layout.length ? ann.layout : S.layout.map(function (e) { return { src: e.src }; });
+      for (var i = 1; i <= S.total; i++) {
+        var j = i > n ? i + 1 : i;
+        if ((S.strokes[i] || []).length) pages[j] = clone(S.strokes[i]);
+        if ((S.notes[i] || []).length) notes[j] = clone(S.notes[i]);
+      }
+      var split = function (o, l, sel) {
+        var a = l.filter(function (x, k) { return !sel[k]; }), b = l.filter(function (x, k) { return sel[k]; });
+        if (a.length) o[n] = clone(a); else delete o[n];
+        if (b.length) o[n + 1] = clone(b);
+      };
+      split(pages, st, selS); split(notes, nt, selN);
+      App.closeDoc();
+      await patchItems(sid, function (items) {
+        var A = byId(items, it.id), q = clone(takeOut(A, p.id));
+        var x = { id: nid, w: A.w, h: A.h, from: q.from, at: q.at, cut: q.cut, box: q.box };
+        if (q.bw) x.bw = true;
+        if (!main && q.file) x.file = q.file;
+        items.push(x);
+        lay.splice(n, 0, { src: items.length });
+      });
+      ann.layout = lay; ann.pages = pages; ann.notes = notes;
+      await Store.putAnn(sid, ann);
+      await open(sid, n + 1);
+      App.setStatus('切り抜きを、新しい' + (n + 1) + 'ページ目に分けました');
+    } catch (e) { console.error(e); App.setStatus('切り抜きを分けられませんでした'); }
+    finally { splitting = false; }
+  });
+
   App.on('page', function () { if (pe && S.page !== pe.n) donePiece(); });
-  App.on('close', function () { if (pe) { pe = null; peEl.hidden = true; peBar.hidden = true; document.body.classList.remove('piece-on'); var v = $('piecePv'); if (v) v.remove(); $('pdfc').style.visibility = ''; } });
+  App.on('close', function () { if (pe) leavePiece()(); if (ca && !ca.end) { stopCarry(); ca.g.remove(); ca = null; } });
   App.on('resize', function () { if (pe) drawPiece(); });
   // 見えているページのうち、切り抜きのページ（今のページを先に）
   function shownPiece() {
@@ -765,16 +1069,19 @@
     var v = view(rec, ann), L = PDFLib, pdf = await L.PDFDocument.create();
     pdf.setTitle(rec.name);
     for (var i = 0; i < v.items.length; i++) {
-      var it = v.items[i], pr = await Store.getPage(it.id);
-      if (!pr || !pr.data) continue;
+      var it = v.items[i], ps = Source.pieces(it);
       var w = it.w, h = it.h, page = pdf.addPage([w, h + STRIP]);
-      var jpg = pr.data;
-      if (it.bw) { // 白黒にしたページは、白黒の絵にしてから入れる
-        var bc = await Source.pageImage(it.id, true);
-        jpg = await (await Source.canvasBlob(bc, 'image/jpeg', 0.85)).arrayBuffer();
+      for (var q = 0; q < ps.length; q++) {
+        var pr = await Store.getPage(ps[q].id);
+        if (!pr || !pr.data) continue;
+        var jpg = pr.data;
+        if (ps[q].bw) { // 白黒にしたページは、白黒の絵にしてから入れる
+          var bc = await Source.pageImage(ps[q].id, true);
+          jpg = await (await Source.canvasBlob(bc, 'image/jpeg', 0.85)).arrayBuffer();
+        }
+        var bx = ps[q].box || { x: 0, y: 0, w: 1, h: 1 }; // 切り抜きは、白い紙の box の所に
+        page.drawImage(await pdf.embedJpg(jpg), { x: bx.x * w, y: STRIP + h - (bx.y + bx.h) * h, width: bx.w * w, height: bx.h * h });
       }
-      var bx = it.box || { x: 0, y: 0, w: 1, h: 1 }; // 切り抜きは、白い紙の box の所に
-      page.drawImage(await pdf.embedJpg(jpg), { x: bx.x * w, y: STRIP + h - (bx.y + bx.h) * h, width: bx.w * w, height: bx.h * h });
       var ops = strokeOps(L, page, (v.ann.pages || {})[i + 1], w, h, STRIP);
       // 線は、ページの絵の中だけに見せる（切り抜いたページでは、四角からはみ出した所がある）
       if (ops.length) page.pushOperators.apply(page, [L.pushGraphicsState(), L.rectangle(0, STRIP, w, h), L.clip(), L.endPath()].concat(ops, [L.popGraphicsState()]));
@@ -786,8 +1093,10 @@
         page.drawImage(img, { x: nx, y: ny, width: nw, height: nh, opacity: 0.96 });
         nc.width = nc.height = 0;
       }
-      if (it.from) {
-        var cc = captionCanvas('「' + it.from.name + '」 ' + it.from.page + 'ページ' + (it.cut ? '（一部）' : '')), ci = await pdf.embedPng(await pngBytes(cc));
+      var src = [];
+      ps.forEach(function (x) { var t = x.from && '「' + x.from.name + '」 ' + x.from.page + 'ページ' + (x.cut ? '（一部）' : ''); if (t && src.indexOf(t) < 0) src.push(t); });
+      if (src.length) {
+        var cc = captionCanvas(src.join('、')), ci = await pdf.embedPng(await pngBytes(cc));
         var ch = STRIP * 0.72, cw = Math.min(w - 12, ch * cc.width / cc.height);
         page.drawImage(ci, { x: 6, y: (STRIP - ch) / 2, width: cw, height: ch });
         cc.width = cc.height = 0;
@@ -836,7 +1145,7 @@
 
   window.Scrap = {
     create: create, rename: rename, remove: remove, open: open, add: add, pick: pick, share: share, buildPdf: buildPdf,
-    sourceOf: sourceOf, openSource: openSource, view: view, normalize: normalize, list: list,
+    sourceOf: sourceOf, sourcesOf: sourcesOf, sourceText: sourceText, openSource: openSource, moving: function () { return !!(ca || pe); }, view: view, normalize: normalize, list: list,
     isBw: isBw, setBw: setBw, bwPick: bwPick, cancelCut: endCut,
     isPiece: isPiece, editPiece: editPiece, editShown: function () { var n = shownPiece(); if (n) editPiece(n); }, donePiece: donePiece
   };

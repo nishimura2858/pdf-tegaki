@@ -102,6 +102,7 @@
     var changed = false;
     for (var i = 0; i < list.length; i++) {
       var b = list[i], it = (b.items || [])[0];
+      if (it) it = Source.pieces(it)[0]; // 1ページ目の、いちばん下の絵
       if (b.thumb || !it || thumbTried[b.id + ':' + it.id]) continue;
       thumbTried[b.id + ':' + it.id] = true;
       try {

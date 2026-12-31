@@ -171,6 +171,18 @@
   }
   // items: [{ id, w, h, bw, box }]（w, h はページの大きさ。PDFの単位。bw: 白黒で見せる。
   //   box: 切り抜きのとき、絵を貼る場所 { x, y, w, h }（ページに対する割合。まわりは白い紙）
+  /* 1ページに貼ってある絵を、下から順に。
+     もとからの絵（it そのもの。box がなければページ全体）＋ ほかのページから移した切り抜き（it.more: [{ id, w, h, cut, box, from, at, bw, file }]）。
+     it.gone: もとからの切り抜きを、ほかのページへ移したあと（紙だけ残っている） */
+  function pieces(it) { return (it.gone ? [] : [it]).concat(it.more || []); }
+  // その並びにある絵の記録を全部（移したあとの紙の絵も含む。送る・消すときに使う）
+  function pics(items) { return (items || []).reduce(function (a, it) { return a.concat([it], it.more || []); }, []); }
+  function drawPieces(c, ps, ims, W, H) {
+    ps.forEach(function (q, i) {
+      var b = q.box || { x: 0, y: 0, w: 1, h: 1 };
+      c.drawImage(ims[i], b.x * W, b.y * H, b.w * W, b.h * H);
+    });
+  }
   function imageDoc(items) {
     function page(it) {
       return {
@@ -183,7 +195,8 @@
         },
         render: function (o) {
           var stop = false;
-          var p = pageImage(it.id, !!it.bw).then(function (im) {
+          var ps = pieces(it);
+          var p = Promise.all(ps.map(function (q) { return pageImage(q.id, !!q.bw); })).then(function (ims) {
             if (stop) { var e = new Error('cancelled'); e.name = 'RenderingCancelledException'; throw e; }
             var c = o.canvasContext, v = o.viewport;
             c.save();
@@ -192,11 +205,9 @@
             if (v.rotation) {
               c.translate(v.width / 2, v.height / 2); c.rotate(v.rotation * Math.PI / 180);
               var side = v.rotation % 180 !== 0, dw = side ? v.height : v.width, dh = side ? v.width : v.height;
-              c.drawImage(im, -dw / 2, -dh / 2, dw, dh);
-            } else if (it.box) { // 切り抜き: 白い紙の、box の所に貼る
-              var b = it.box;
-              c.drawImage(im, b.x * v.width, b.y * v.height, b.w * v.width, b.h * v.height);
-            } else c.drawImage(im, 0, 0, v.width, v.height);
+              c.translate(-dw / 2, -dh / 2);
+              drawPieces(c, ps, ims, dw, dh);
+            } else drawPieces(c, ps, ims, v.width, v.height);
             c.restore();
           });
           return { promise: p, cancel: function () { stop = true; } };
@@ -238,6 +249,7 @@
   }
 
   window.Source = {
+    pieces: pieces, pics: pics, drawPieces: drawPieces,
     CHUNK: CHUNK, importBlob: importBlob, writer: writer, openPdf: openPdf,
     imageDoc: imageDoc, pageImage: pageImage, forgetImage: forgetImage,
     localId: localId, rid: rid, canvasBlob: canvasBlob
