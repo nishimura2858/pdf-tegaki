@@ -505,13 +505,13 @@
      スクロールで画面のまん中に来たページを、見た目を変えずに書ける紙と入れかえる。この端末に覚える */
   S.vert = false;
   try { S.vert = localStorage.getItem('ui:vert') === '1'; } catch (e) {}
-  // 横向きのとき見開きにするか（ホームの設定で切りかえ。この端末に覚える）。オフなら横向きでも1ページずつ
+  // 横向きのとき見開きにするか（「その他」で切りかえ。PDFごとに、この端末に覚える）。オフなら横向きでも1ページずつ
   S.twoUp = true;
-  try { S.twoUp = localStorage.getItem('ui:twoUp') !== '0'; } catch (e) {}
   function twoUp() { return S.twoUp; }
+  function twoKey() { return 'twoUp:' + S.key; }
   function setTwoUp(v) {
     S.twoUp = !!v;
-    try { localStorage.setItem('ui:twoUp', S.twoUp ? '1' : '0'); } catch (e) {}
+    try { if (S.twoUp) localStorage.removeItem(twoKey()); else localStorage.setItem(twoKey(), '0'); } catch (e) {}
     if (st) st.n = -1;
     if (S.hasFile) { renderPage(); updateUI(); }
     emit('twoup');
@@ -523,7 +523,9 @@
   function leftOf(n) { return isLeft(n) ? n : n - 1; }   // 0 のときは左がない（ずらしたときの1ページ目）
   function partner(n) { var m = isLeft(n) ? n + 1 : n - 1; return m >= 1 && m <= S.total ? m : 0; }
   function shiftKey() { return 'spreadShift:' + S.key; }
-  function loadShift() { try { S.shift = localStorage.getItem(shiftKey()) === '1'; } catch (e) { S.shift = false; } }
+  function loadShift() { // PDFを開いたとき: ずらす・見開きにするか
+    try { S.shift = localStorage.getItem(shiftKey()) === '1'; } catch (e) { S.shift = false; }
+    try { S.twoUp = localStorage.getItem(twoKey()) !== '0'; } catch (e) { S.twoUp = true; } }
   // 「その他」から: このPDFの見開きの組み合わせを1ページずらす（PDFごとに覚えておく）
   function setShift(v) {
     S.shift = !!v;
@@ -920,6 +922,20 @@
     drawPaper(ctx, W, H, info.page ? null : entry(n));
     if (info.page) await info.page.render({ canvasContext: ctx, viewport: info.vp(W / info.w) }).promise;
     drawList(ctx, S.strokes[n] || [], W, H);
+  }
+
+  /* スクラップブックに写すための、ページの絵（紙とPDFと、貼った画像。ペンの書き込みは線のまま別に写す）
+     px: 長い辺の大きさ（ピクセル） */
+  async function capturePage(n, px) {
+    var info = await pageInfo(n), k = Math.min(4, px / Math.max(info.w, info.h));
+    var W = Math.max(1, Math.round(info.w * k)), H = Math.max(1, Math.round(info.h * k));
+    var c = blankCanvas(W, H), x = c.getContext('2d');
+    drawPaper(x, W, H, info.page ? null : entry(n));
+    if (info.page) await info.page.render({ canvasContext: x, viewport: info.vp(W / info.w) }).promise;
+    var pics = (S.strokes[n] || []).filter(function (s) { return s.tool === 'image'; });
+    await Promise.all(pics.map(function (s) { var el = imgEl(s.id); return el && el.decode ? el.decode().catch(function () {}) : null; }));
+    drawList(x, pics, W, H);
+    return { canvas: c, w: info.w, h: info.h };
   }
 
   function updateUI() {
@@ -1986,7 +2002,7 @@
     try { ink.setPointerCapture(e.pointerId); } catch (er) {}
     S.rc = ink.getBoundingClientRect(); // 書き始めに1回だけ取得
     var pt = pos(e);
-    var h = tools[S.tool];
+    var h = hooks.penGrab || tools[S.tool]; // スクラップの「一部を切り抜く」の最中は、ペンは囲むのに使う（scrap.js）
     if (h) { drawing = { id: e.pointerId, h: h }; h.down(pt, e); return; }
     if (S.tool === 'eraser') { drawing = { id: e.pointerId, erase: true }; erased = false; eraseAt(pt); return; }
     if (!PENS[S.tool]) return;
@@ -2206,6 +2222,7 @@
     goPage: goPage, updateUI: updateUI, pushUndo: pushUndo, commit: commit,
     scheduleSave: scheduleSave, flushSave: flushSave, exportData: exportData, strokeOutline: strokeOutline,
     setTool: setTool, insertPage: insertPage, deletePage: deletePage, movePage: movePage, rotatePage: rotatePage, addPageAt: addPageAt, duplicatePage: duplicatePage, clearPageAt: clearPageAt, addImage: addImage,
+    capturePage: capturePage, stillPage: function () { return st && !still.hidden ? st.n : 0; },
     setTwoUp: setTwoUp, twoUp: twoUp, setShift: setShift, setVert: setVert, setFling: setFling, flingLevel: function () { return flingLv; },
     setScrub: setScrub, scrubOn: function () { return scrubOn; },
     pageEntry: entry, paperLines: paperLines, openJson: openJson, liveCtx: lctx, liveCanvas: lc, wrap: wrap, stage: stage,

@@ -156,13 +156,22 @@
       case 'moreBtn':
         $('delPageBtn').disabled = !S.hasFile || S.total <= 1;
         $('shiftBtn').setAttribute('aria-pressed', S.shift ? 'true' : 'false');
-        $('shiftBtn').hidden = !App.twoUp(); // 見開きにしない設定のときは使わない
+        $('twoBtn').setAttribute('aria-pressed', App.twoUp() ? 'true' : 'false');
+        $('twoBtn').hidden = !!window.Pane; // 2画面のときは、いつも1ページずつ
+        $('shiftBtn').hidden = !App.twoUp() || !!window.Pane; // 見開きにしないときは使わない
         $('scrubBtn').setAttribute('aria-pressed', App.scrubOn() ? 'true' : 'false');
         markFling();
         showPop($('moreMenu'), b); break;
       case 'focusBtn': setFocus(true); break;
       case 'focusExit': setFocus(false); break;
       case 'shareBtn': closePops(); break; // 共有そのものは share.js が受け持つ
+      case 'twoBtn':
+        if (!S.hasFile) { closePops(); App.setStatus('先にPDFを開いてください'); break; }
+        App.setTwoUp(!App.twoUp());
+        b.setAttribute('aria-pressed', App.twoUp() ? 'true' : 'false');
+        $('shiftBtn').hidden = !App.twoUp();
+        App.setStatus((App.twoUp() ? '横向きのとき、見開きで出します' : '横向きでも、1ページずつ出します') + (S.vert ? '（いまは縦スクロールなので、本の表示に戻したときに効きます）' : ''));
+        break;
       case 'shiftBtn':
         if (!S.hasFile) { closePops(); App.setStatus('先にPDFを開いてください'); break; }
         App.setShift(!S.shift);

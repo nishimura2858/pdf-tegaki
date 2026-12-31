@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=106">
+<link rel="stylesheet" href="css/app.css?v=107">
 </head>
 <body class="home-on">
 <header>
@@ -34,6 +34,7 @@
       <button class="btn icon" id="imageBtn" title="画像を貼る" aria-label="画像を貼る"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5"/></svg></button>
       <input id="imgFile" type="file" accept="image/*" hidden>
       <button class="btn icon" data-tool="laser" title="レーザーポインター" aria-label="レーザーポインター"><svg viewBox="0 0 24 24"><path d="M5 19l9-9" stroke-width="3"/><circle cx="16.8" cy="7.2" r="2" class="fill"/><path d="M16.8 2.5v1.3M21.5 7.2h-1.3M20.1 3.9l-.9.9M13.5 3.9l.9.9M20.1 10.5l-.9-.9"/></svg></button>
+      <button class="btn icon" id="scrapBtn" title="このページをスクラップブックに入れる" aria-label="スクラップブックに入れる"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="6.8" r="2.6"/><circle cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.4L20.5 18M8.7 15.6L20.5 6"/></svg></button>
     </div>
     <div class="side right">
       <button class="btn icon" id="undo" title="元に戻す" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -135,6 +136,7 @@
   <button class="item" data-add="grid">方眼のページを次に追加</button>
   <button class="item" data-add="lined">罫線のページを次に追加</button>
   <div class="mline"></div>
+  <button class="item check" id="twoBtn" aria-pressed="true">横向きのとき見開きにする<small>オフにすると、横向きでも1ページずつ出します（このPDFだけ）</small></button>
   <button class="item check" id="shiftBtn" aria-pressed="false">見開きを1ページずらす<small>横画面のとき。1ページ目を右に1枚だけ出して、2-3、4-5…で並べます（このPDFだけ）</small></button>
   <button class="item check" id="scrubBtn" aria-pressed="true">紙の下のめくるバー<small>なぞると、その位置のページまでパラパラめくれます</small></button>
   <div class="mhead">スクロールの勢い（指を離したあとに流れる量）</div>
@@ -168,6 +170,10 @@
   </div>
 </div>
 <div class="pop menu" id="homeMenu"></div>
+<!-- スクラップブックに入れる（js/scrap.js） -->
+<div class="pop menu" id="scrapMenu"></div>
+<div id="cutBar" hidden><span id="cutText"></span><button id="cutCancel">やめる</button></div>
+<div id="cutBox" hidden></div>
 <div class="pop" id="searchPop">
   <!-- 文字入力欄は開いたときだけ作る（スクリブル対策） -->
   <div id="searchSlot"></div>
@@ -243,7 +249,6 @@
     <div class="nn-head"><span class="nn-pad"></span><b>設定</b><button class="nn-x" id="stClose">閉じる</button></div>
     <div class="nn-list" id="stBody">
       <button class="st-row" id="stTpl"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="11" height="15" rx="1.5"/><path d="M9 6.5h11v14H9"/><path d="M7 7.5h5M7 10.5h5M7 13.5h3"/></svg><span><b>テンプレ</b><small>新しいノートのひな形。よく使うPDFを入れておけます</small></span><i>›</i></button>
-      <button class="st-row sq-on" id="stTwoUp" role="switch" aria-checked="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5z"/><path d="M12 6.5v13"/></svg><span><b>横向きのとき見開きで開く</b><small>オフにすると、iPadを横にしても1ページずつ出します</small></span><i class="sq-sw"></i></button>
       <button class="st-row" id="stSq"><svg viewBox="0 0 24 24"><path d="M5.5 18.5l1.3-4.2L16 5.1a1.7 1.7 0 0 1 2.4 0l.5.5a1.7 1.7 0 0 1 0 2.4l-9.2 9.2z"/><path d="M3.5 13.5l-1.5-1.5M5 10.5L4 8.5M18.5 15.5l1.5 1.5M15.5 18.5l1 2"/></svg><span><b>スクイーズで道具を切り替える</b><small>Apple Pencil Pro を握ると、道具を順に切り替える、またはペン先にパレットを出します</small></span><i>›</i></button>
       <button class="st-row" id="stBlank"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/></svg><span><b>共用の白紙のノートを開く</b><small>Googleドライブに置かない、このアプリだけのノート</small></span><i>›</i></button>
       <button class="st-row" id="stLogin"><svg viewBox="0 0 24 24"><path d="M8.5 4h7l5.5 9.5-3.5 6h-11L3 13.5z"/><path d="M8.5 4l5.5 9.5H21M3 13.5h11l-3.5 6"/></svg><span><b>Googleドライブ</b><small id="stLoginTxt"></small></span><i>›</i></button>
@@ -309,32 +314,35 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="js/config.js?v=106"></script>
-<script src="js/pane.js?v=106"></script>
-<script src="js/strokes-store.js?v=106"></script>
-<script src="js/app.js?v=106"></script>
-<script src="js/shapes.js?v=106"></script>
-<script src="js/toolbar.js?v=106"></script>
-<script src="js/lasso.js?v=106"></script>
-<script src="js/pages.js?v=106"></script>
-<script src="js/google-auth.js?v=106"></script>
-<script src="js/drive.js?v=106"></script>
-<script src="js/drive-sync.js?v=106"></script>
+<script src="js/config.js?v=107"></script>
+<script src="js/pane.js?v=107"></script>
+<script src="js/strokes-store.js?v=107"></script>
+<script src="js/app.js?v=107"></script>
+<script src="js/shapes.js?v=107"></script>
+<script src="js/toolbar.js?v=107"></script>
+<script src="js/lasso.js?v=107"></script>
+<script src="js/pages.js?v=107"></script>
+<script src="js/google-auth.js?v=107"></script>
+<script src="js/drive.js?v=107"></script>
+<script src="js/drive-sync.js?v=107"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
-<script src="js/home.js?v=106"></script>
-<script src="js/carry.js?v=106"></script>
-<script src="js/pdf-open.js?v=106"></script>
-<script src="js/inbox.js?v=106"></script>
-<script src="js/templates.js?v=106"></script>
-<script src="js/newnote.js?v=106"></script>
-<script src="js/settings.js?v=106"></script>
-<script src="js/squeeze.js?v=106"></script>
-<script src="js/pdf-write.js?v=106"></script>
-<script src="js/share.js?v=106"></script>
-<script src="js/palette.js?v=106"></script>
-<script src="js/slide.js?v=106"></script>
-<script src="js/pentap.js?v=106"></script>
-<script src="js/split.js?v=106"></script>
+<script src="js/home.js?v=107"></script>
+<script src="js/carry.js?v=107"></script>
+<script src="js/pdf-open.js?v=107"></script>
+<script src="js/inbox.js?v=107"></script>
+<script src="js/templates.js?v=107"></script>
+<script src="js/newnote.js?v=107"></script>
+<script src="js/settings.js?v=107"></script>
+<script src="js/squeeze.js?v=107"></script>
+<script src="js/pdf-write.js?v=107"></script>
+<script src="js/share.js?v=107"></script>
+<!-- スクラップブックのDriveの置き場所は、読書ノートと同じ部品を使う -->
+<script src="dokusho/js/drive.js?v=107"></script>
+<script src="js/scrap.js?v=107"></script>
+<script src="js/palette.js?v=107"></script>
+<script src="js/slide.js?v=107"></script>
+<script src="js/pentap.js?v=107"></script>
+<script src="js/split.js?v=107"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: PDFを開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

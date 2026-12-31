@@ -151,12 +151,20 @@
     switch (b.id) {
       case 'moreBtn':
         $('shiftBtn').setAttribute('aria-pressed', S.shift ? 'true' : 'false');
-        $('shiftBtn').hidden = !App.twoUp(); // 見開きにしない設定のときは使わない
+        $('twoBtn').setAttribute('aria-pressed', App.twoUp() ? 'true' : 'false');
+        $('shiftBtn').hidden = !App.twoUp(); // 見開きにしないときは使わない
         $('scrubBtn').setAttribute('aria-pressed', App.scrubOn() ? 'true' : 'false');
         markFling();
         showPop($('moreMenu'), b); break;
       case 'focusBtn': setFocus(true); break;
       case 'focusExit': setFocus(false); break;
+      case 'twoBtn':
+        if (!S.hasFile) { closePops(); break; }
+        App.setTwoUp(!App.twoUp());
+        b.setAttribute('aria-pressed', App.twoUp() ? 'true' : 'false');
+        $('shiftBtn').hidden = !App.twoUp();
+        App.setStatus((App.twoUp() ? '横向きのとき、見開きで出します' : '横向きでも、1ページずつ出します') + (S.vert ? '（いまは縦スクロールなので、本の表示に戻したときに効きます）' : ''));
+        break;
       case 'shiftBtn':
         if (!S.hasFile) { closePops(); break; }
         App.setShift(!S.shift);

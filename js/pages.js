@@ -93,6 +93,7 @@
     '<button class="item" data-pm="after">後ろにページを追加（白紙）</button>' +
     '<button class="item" data-pm="dup">複製（書き込みごと、すぐ後ろに）</button>' +
     '<button class="item" data-pm="rot">右に90°回転（書き込みも一緒に）</button>' +
+    '<button class="item" data-pm="scrap">スクラップブックに入れる</button>' +
     '<div class="mline"></div>' +
     '<button class="item" data-pm="clear">書き込みを消去</button>' +
     '<button class="item danger" data-pm="del">ページを削除</button>' +
@@ -119,6 +120,7 @@
     else if (a === 'after') App.addPageAt(n, false);
     else if (a === 'dup') App.duplicatePage(n);
     else if (a === 'rot') App.rotatePage(n);
+    else if (a === 'scrap') Scrap.pick([n], thumbs.querySelector('.thumb[data-n="' + n + '"] .tmore') || $('scrapBtn'));
     else if (a === 'clear') App.clearPageAt(n);
     else if (a === 'del') App.deletePage(n);
   });
@@ -478,7 +480,7 @@
   }
   bookIcon();
   App.on('vert', bookIcon);
-  App.on('twoup', bookIcon);
+  App.on('twoup', bookIcon); App.on('open', bookIcon);
   bookBtn.addEventListener('pointerdown', function (e) {
     if (bpress) return;
     bpress = { long: false, timer: setTimeout(function () {

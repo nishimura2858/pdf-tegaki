@@ -444,9 +444,13 @@
      スクロールで画面のまん中に来たページを、見た目を変えずに書ける紙と入れかえる。この端末に覚える */
   S.vert = false;
   try { S.vert = localStorage.getItem('dk:ui:vert') === '1'; } catch (e) {}
-  // 横向きのとき見開きにするか（本棚の設定 homeset.js の twoUp）。オフなら横向きでも1ページずつ
-  function twoUp() { return !window.HomeSet || HomeSet.cfg.twoUp !== false; }
-  function twoUpChanged() {
+  // 横向きのとき見開きにするか（「その他」で切りかえ。PDFごとに、この端末に覚える）。オフなら横向きでも1ページずつ
+  S.twoUp = true;
+  function twoUp() { return S.twoUp; }
+  function twoKey() { return 'dk:twoUp:' + S.key; }
+  function setTwoUp(v) {
+    S.twoUp = !!v;
+    try { if (S.twoUp) localStorage.removeItem(twoKey()); else localStorage.setItem(twoKey(), '0'); } catch (e) {}
     if (st) st.n = -1;
     if (S.hasFile) { renderPage(); updateUI(); }
     emit('twoup');
@@ -458,7 +462,9 @@
   function leftOf(n) { return isLeft(n) ? n : n - 1; }   // 0 のときは左がない（ずらしたときの1ページ目）
   function partner(n) { var m = isLeft(n) ? n + 1 : n - 1; return m >= 1 && m <= S.total ? m : 0; }
   function shiftKey() { return 'dk:shift:' + S.key; }
-  function loadShift() { try { S.shift = localStorage.getItem(shiftKey()) === '1'; } catch (e) { S.shift = false; } }
+  function loadShift() { // PDFを開いたとき: ずらす・見開きにするか
+    try { S.shift = localStorage.getItem(shiftKey()) === '1'; } catch (e) { S.shift = false; }
+    try { S.twoUp = localStorage.getItem(twoKey()) !== '0'; } catch (e) { S.twoUp = true; } }
   // 「その他」から: このPDFの見開きの組み合わせを1ページずらす（PDFごとに覚えておく）
   function setShift(v) {
     S.shift = !!v;
@@ -2145,7 +2151,7 @@
     goPage: goPage, updateUI: updateUI, pushUndo: pushUndo, commit: commit,
     scheduleSave: scheduleSave, flushSave: flushSave, exportData: exportData,
     setTool: setTool, insertPage: insertPage, deletePage: deletePage, movePage: movePage, rotatePage: rotatePage, addPageAt: addPageAt, duplicatePage: duplicatePage, clearPageAt: clearPageAt, addImage: addImage,
-    twoUpChanged: twoUpChanged, twoUp: twoUp, setShift: setShift, setVert: setVert, setFling: setFling, flingLevel: function () { return flingLv; },
+    setTwoUp: setTwoUp, twoUp: twoUp, setShift: setShift, setVert: setVert, setFling: setFling, flingLevel: function () { return flingLv; },
     setScrub: setScrub, scrubOn: function () { return scrubOn; },
     pageEntry: entry, paperLines: paperLines, liveCtx: lctx, liveCanvas: lc, wrap: wrap, stage: stage,
     currentKey: function () { return S.hasFile ? S.key : ''; },

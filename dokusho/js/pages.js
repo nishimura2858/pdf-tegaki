@@ -495,7 +495,7 @@
   }
   bookIcon();
   App.on('vert', bookIcon);
-  App.on('twoup', bookIcon);
+  App.on('twoup', bookIcon); App.on('open', bookIcon);
   bookBtn.addEventListener('pointerdown', function (e) {
     if (bpress) return;
     bpress = { long: false, timer: setTimeout(function () {

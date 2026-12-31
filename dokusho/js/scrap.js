@@ -121,7 +121,8 @@
   }
   async function openSource(n) {
     var f = sourceOf(n); if (!f) return;
-    if (SCRAP_APP) { App.setStatus('このページは「' + f.name + '」の' + f.page + 'ページから入れました（元の本は、読書ノートで開けます）'); return; }
+    if (SCRAP_APP) { App.setStatus('このページは「' + f.name + '」の' + f.page + 'ページから入れました（元の' + (f.app === 'note' ? 'PDFは、手書きノートで' : '本は、読書ノートで') + '開けます）'); return; }
+    if (f.app === 'note') { App.setStatus('このページは、手書きノートの「' + f.name + '」' + f.page + 'ページから入れました'); return; }
     var b = await Store.getBook(f.book);
     if (!b) { App.setStatus('元の本（「' + f.name + '」' + f.page + 'ページ）は、いまの本棚にありません'); return; }
     Library.open(f.book, f.page);
