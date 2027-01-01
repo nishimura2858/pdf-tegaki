@@ -79,6 +79,9 @@
         return;
       }
       mv.file = f; mv.parent = f.parents && f.parents[0];
+      // Driveで名前を変えてあったら、いまの名前から始める（フォルダを移すだけで、古い名前に戻さないように）
+      var dn = String(f.name || '').replace(/\.pdf$/i, '');
+      if (dn && dn.normalize() !== mv.name.normalize()) { if (curName() === mv.name.replace(/[\\/]/g, '-').trim()) nameInput(dn); mv.name = dn; }
       path = await ancestors(mv.parent, t);
       if (my !== tok) return;
       mv.rootParent = path.length === 1 && path[0].id === 'root'; // マイドライブのいちばん上にある

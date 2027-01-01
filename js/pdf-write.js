@@ -197,6 +197,7 @@
 
   /* 書き換えるPDFを探す。前に書き換えたファイル（m.fileId）が同期フォルダの外なら、
      同期フォルダの中に同じもの（名前と中身が expect のどれか）がないかも探して、あればそちらにする。
+     どちらでもなければ、名前が変わったものとして、中身が同じPDFを探す（findRenamed）。
      返すファイルには inSync（同期フォルダの中か）が付く。見つからなければ null */
   async function findTarget(c, m, expect, token) {
     var target = null;
@@ -209,7 +210,31 @@
       var found = await Drive.findPdf(c.name, expect, token);
       if (found && (!target || found.inSync)) target = found;
     }
+    if (!target) target = await findRenamed(c, expect, token);
     return target;
+  }
+  /* Driveで名前を変えたPDFを、中身の指紋で探す。同じ中身のものがいくつもあるときは、同期フォルダの中の1つだけを選ぶ。
+     それでも決まらなければ、違うファイルに書かないように、何も選ばない（c.many: いくつもあった） */
+  async function findRenamed(c, expect, token) {
+    c.many = false;
+    if (!window.DriveX) return null;
+    var l = (await DriveX.findByPrint({ sha: c.base, md5: expect }, token))
+      .filter(function (f) { return !(f.appProperties && f.appProperties.tegakiTpl); }); // テンプレには書かない
+    var out = [];
+    for (var i = 0; i < l.length && i < 10; i++) {
+      var f = await Drive.getMeta(l[i].id, token);
+      f.inSync = await Drive.inSyncFolder(f, token);
+      out.push(f);
+    }
+    var inside = out.filter(function (f) { return f.inSync; });
+    if (inside.length) out = inside;
+    c.many = out.length > 1;
+    return out.length === 1 ? out[0] : null;
+  }
+  // この端末の手書きに、何か書いてあるか
+  async function hasInk(base) {
+    try { var p = (await readStrokes(base)).pages; return Object.keys(p).some(function (k) { return p[k] && p[k].length; }); }
+    catch (e) { return false; }
   }
 
   /* 開いたPDFが同期フォルダの中かを調べる（反映までの時間を決めるため）。書き換えはしない */
@@ -223,7 +248,15 @@
       var t = await findTarget(c, m, [m.md5, c.fileMd5, c.origMd5].filter(function (x) { return !!x; }), token);
       if (c !== cur || !t) return;
       c.inSync = !!t.inSync;
-      var m2 = readMeta(c.base); m2.inSync = c.inSync; writeMeta(c.base, m2);
+      var m2 = readMeta(c.base); m2.inSync = c.inSync; m2.fileId = t.id; // 次からは、名前が変わってもこのファイルを使う
+      writeMeta(c.base, m2);
+      // 書いたのに、一度も反映できていないPDF（名前が変わって見つからなかったなど）→ 反映する
+      if (!m2.dirty && !m2.at && !m2.conflict && t.md5Checksum === c.origMd5 && await hasInk(c.base)) {
+        m2 = readMeta(c.base);
+        if (!m2.dirty) { m2.dirty = true; m2.dirtyAt = m2.since = Date.now(); writeMeta(c.base, m2); }
+        if (c !== cur) return; // 次に開いたときに反映する
+        if (!timer && !busy) schedule(delayFor(c));
+      }
       App.dbg('PDF反映: ' + (c.inSync ? '同期フォルダの中のPDF（書き終えて2分後に反映）' : '同期フォルダの外のPDF'));
       if (c.inSync && m2.dirty && timer && !busy && due - Date.now() > SHORT) schedule(SHORT); // 調べている間に書いていたら、2分待ちに縮める
     } catch (e) { console.error(e); if (e.status === 401) GAuth.invalidate(); }
@@ -253,11 +286,12 @@
       var target = await findTarget(c, m, expect, token);
       if (target) {
         c.inSync = !!target.inSync;
-        var mi = readMeta(c.base); mi.inSync = c.inSync; writeMeta(c.base, mi);
+        var mi = readMeta(c.base); mi.inSync = c.inSync; mi.fileId = target.id; writeMeta(c.base, mi);
       }
       if (!target) {
         m = readMeta(c.base); m.dirty = false; writeMeta(c.base, m);
-        note('このPDFはDriveに見つからないため、PDFへの反映はしていません（手書きデータはDriveに保存されます）');
+        note(c.many ? '同じ中身のPDFがDriveにいくつもあるため、PDFへの反映はしていません（手書きデータはDriveに保存されます）'
+          : 'このPDFはDriveに見つからないため、PDFへの反映はしていません（手書きデータはDriveに保存されます）');
         return;
       }
       if (target.capabilities && target.capabilities.canEdit === false) {
