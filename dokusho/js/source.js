@@ -172,7 +172,7 @@
   // items: [{ id, w, h, bw, box }]（w, h はページの大きさ。PDFの単位。bw: 白黒で見せる。
   //   box: 切り抜きのとき、絵を貼る場所 { x, y, w, h }（ページに対する割合。まわりは白い紙）
   /* 1ページに貼ってある絵を、下から順に。
-     もとからの絵（it そのもの。box がなければページ全体）＋ ほかのページから移した切り抜き（it.more: [{ id, w, h, cut, box, from, at, bw, file }]）。
+     もとからの絵（it そのもの。box がなければページ全体）＋ ほかのページから移した切り抜き（it.more: [{ id, w, h, cut, box, rot, from, at, bw, file }]）。
      it.gone: もとからの切り抜きを、ほかのページへ移したあと（紙だけ残っている） */
   function pieces(it) { return (it.gone ? [] : [it]).concat(it.more || []); }
   // その並びにある絵の記録を全部（移したあとの紙の絵も含む。送る・消すときに使う）
@@ -180,7 +180,11 @@
   function drawPieces(c, ps, ims, W, H) {
     ps.forEach(function (q, i) {
       var b = q.box || { x: 0, y: 0, w: 1, h: 1 };
-      c.drawImage(ims[i], b.x * W, b.y * H, b.w * W, b.h * H);
+      if (!q.rot) { c.drawImage(ims[i], b.x * W, b.y * H, b.w * W, b.h * H); return; }
+      c.save(); // rot: まん中を軸に、右回りの度
+      c.translate((b.x + b.w / 2) * W, (b.y + b.h / 2) * H); c.rotate(q.rot * Math.PI / 180);
+      c.drawImage(ims[i], -b.w * W / 2, -b.h * H / 2, b.w * W, b.h * H);
+      c.restore();
     });
   }
   function imageDoc(items) {

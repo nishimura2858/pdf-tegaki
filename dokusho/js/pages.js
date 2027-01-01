@@ -99,7 +99,7 @@
   pm.innerHTML = '<div class="mhead"></div>' +
     '<button class="item k-book" data-pm="scrap">スクラップブックに入れる</button>' +
     '<button class="item k-scrap" data-pm="src">' + (window.DK_APP === 'scrap' ? '元のPDFを開く' : '元の本を開く') + '</button>' +
-    '<button class="item k-scrap" data-pm="piece">切り抜きを動かす・大きさを変える</button>' +
+    '<button class="item k-scrap" data-pm="piece">切り抜きを動かす・大きさ・回転</button>' +
     '<button class="item check k-scrap" data-pm="bw" aria-pressed="false">白黒にする<small>書き込み・付箋の色はそのまま</small></button>' +
     '<button class="item k-book" data-pm="rot">右に90°回転（書き込みも一緒に）</button>' +
     '<div class="mline"></div>' +

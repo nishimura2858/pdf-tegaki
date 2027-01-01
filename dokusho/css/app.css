@@ -1060,18 +1060,24 @@ body.cutting #ink, body.cutting #still, body.cutting #stillUp { cursor: crosshai
 #trayBw.on { background: var(--pal-chip) !important; color: var(--pal-chip-text) !important; }
 #bwMenu { z-index: 31; }
 
-/* ---------- スクラップ: 切り抜きを動かす・大きさを変える（js/scrap.js） ---------- */
+/* ---------- スクラップ: 切り抜きを動かす・大きさを変える・回す（js/scrap.js） ---------- */
 #piecePv { pointer-events: none; width: 100%; height: 100%; }
-#pieceEd { position: absolute; inset: 0; z-index: 6; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pieceEd { position: absolute; inset: 0; z-index: 6; pointer-events: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #pieceEd[hidden] { display: none; }
 #pieceEd .pe-box {
-  position: absolute; box-sizing: border-box; border: 2px solid var(--accent); cursor: move; touch-action: none;
+  position: absolute; box-sizing: border-box; border: 2px solid var(--accent); cursor: move; pointer-events: auto; touch-action: none;
   box-shadow: 0 0 0 1px rgba(255,255,255,.8), 0 6px 18px rgba(52,44,34,.18);
 }
 #pieceEd .pe-h {
   position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; touch-action: none;
   background: #fff; border: 2px solid var(--accent); box-sizing: border-box; box-shadow: 0 2px 6px rgba(0,0,0,.2);
 }
+#pieceEd .pe-box::before { content: ''; position: absolute; inset: -14px; } /* 小さな切り抜きもつかみやすく */
+#pieceEd .pe-h[data-h="rot"] { left: 50%; top: -38px; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center; cursor: grab; }
+#pieceEd .pe-h[data-h="rot"] svg { width: 17px; height: 17px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#pieceEd .pe-h[data-h="rot"]::after { content: ''; position: absolute; left: 50%; top: 28px; width: 2px; height: 9px; margin-left: -1px; background: var(--accent); }
+#pieceEd .low .pe-h[data-h="rot"] { top: calc(100% + 38px); }
+#pieceEd .low .pe-h[data-h="rot"]::after { top: -11px; }
 #pieceEd.held .pe-h { display: none; }
 #pieceEd.held .pe-box { box-shadow: 0 8px 22px rgba(0,0,0,.28); }
 #pieceEd .pe-h::before { content: ''; position: absolute; inset: -12px; } /* 指でつかみやすく */
@@ -1082,7 +1088,7 @@ body.cutting #ink, body.cutting #still, body.cutting #stillUp { cursor: crosshai
 /* 別のページへ運んでいる切り抜き（指についてくる） */
 #pieceGhost {
   position: fixed; left: 0; top: 0; z-index: 34; pointer-events: none; opacity: .94; will-change: transform;
-  outline: 2px solid var(--accent); box-shadow: 0 12px 30px rgba(0,0,0,.34);
+  filter: drop-shadow(0 10px 16px rgba(0,0,0,.34));
 }
 #srcMenu { z-index: 31; }
 #pieceBar, #emptyBar {
@@ -1091,8 +1097,10 @@ body.cutting #ink, body.cutting #still, body.cutting #stillUp { cursor: crosshai
   padding: 7px 8px 7px 16px; border-radius: 22px; background: rgba(52,49,44,.94); color: #fff;
   font-size: 13px; line-height: 1.45; box-shadow: 0 8px 22px rgba(52,44,34,.3);
 }
+#pieceBar.down { top: auto; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+#pieceBar { width: max-content; flex-wrap: wrap; justify-content: center; }
 #pieceBar[hidden], #pieceBar button[hidden], #emptyBar[hidden] { display: none; }
-#pieceBar b { font-variant-numeric: tabular-nums; }
+#pieceBar b { min-width: 5.5em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #pieceBar button, #emptyBar button {
   flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: rgba(255,255,255,.18); color: #fff;
   font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation;

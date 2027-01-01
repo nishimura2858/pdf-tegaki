@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=37">
+<link rel="stylesheet" href="css/app.css?v=38">
 </head>
 <body class="home-on">
 <header>
@@ -54,7 +54,7 @@
     <span id="trayPage"></span><button id="traySrc" hidden></button>
     <span class="tgap"></span>
     <button id="trayScrap" class="k-book"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="6.8" r="2.6"/><circle cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.4L20.5 18M8.7 15.6L20.5 6"/></svg>スクラップに入れる</button>
-    <button id="trayPiece" class="k-scrap" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>切り抜きの大きさ</button>
+    <button id="trayPiece" class="k-scrap" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>切り抜きを動かす</button>
     <button id="trayBw" class="k-scrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" style="fill:currentColor;stroke:none"/></svg>白黒</button>
     <button id="trayExit"><svg viewBox="0 0 24 24"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg>全画面を終える</button>
   </div>
@@ -63,7 +63,7 @@
 <!-- スクラップの「一部を切り抜く」の最中（js/scrap.js） -->
 <div id="cutBar" hidden><span id="cutText"></span><button id="cutCancel">やめる</button></div>
 <div id="cutBox" hidden></div>
-<div id="pieceBar" hidden><span>中で移動・角で大きさ（<b id="pieceSize"></b>）</span><button id="pieceReset">元の大きさ</button><button id="pieceDone" class="go">完了</button></div>
+<div id="pieceBar" hidden><b id="pieceSize"></b><button id="pieceTurn">90°回す</button><button id="pieceReset">元の大きさ・向き</button><button id="pieceDone" class="go">完了</button></div>
 
 <div id="main">
   <!-- ページ一覧と、付箋の一覧 -->
@@ -82,7 +82,7 @@
       <canvas id="ink"></canvas>
       <canvas id="livec"></canvas>
       <div id="marks"></div>
-      <div id="pieceEd" hidden><div class="pe-box"><i class="pe-h" data-h="lt"></i><i class="pe-h" data-h="rt"></i><i class="pe-h" data-h="lb"></i><i class="pe-h" data-h="rb"></i></div></div>
+      <div id="pieceEd" hidden><div class="pe-box"><i class="pe-h" data-h="rot"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M17.5 2.8v4.6h-4.6"/></svg></i><i class="pe-h" data-h="lt"></i><i class="pe-h" data-h="rt"></i><i class="pe-h" data-h="lb"></i><i class="pe-h" data-h="rb"></i></div></div>
     </div>
     <div id="still" hidden></div><!-- 見開きのもう片方のページ（ペンが触れたら書ける紙と入れかわる） -->
     <div id="spine"></div>
@@ -144,7 +144,7 @@
 <div class="pop menu" id="moreMenu">
   <div class="mhead" id="bookTitle"></div>
   <button class="item k-scrap" id="shareBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 10.5H6A1.5 1.5 0 0 0 4.5 12v7.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg>PDFにして共有</button>
-  <button class="item k-scrap" id="pieceBtn" hidden>切り抜きを動かす・大きさを変える</button>
+  <button class="item k-scrap" id="pieceBtn" hidden>切り抜きを動かす・大きさ・回転</button>
   <button class="item k-scrap" id="bwBtn">このページを白黒に<small>書き込み・付箋の色はそのまま</small></button>
   <div class="mline"></div>
   <button class="item check" id="twoBtn" aria-pressed="true">横向きのとき見開きにする<small>オフにすると、横向きでも1ページずつ出します（この本だけ）</small></button>
@@ -261,21 +261,21 @@
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'dokusho/';
 </script>
-<script src="js/store.js?v=37"></script>
-<script src="js/source.js?v=37"></script>
-<script src="js/app.js?v=37"></script>
-<script src="js/toolbar.js?v=37"></script>
-<script src="js/pages.js?v=37"></script>
+<script src="js/store.js?v=38"></script>
+<script src="js/source.js?v=38"></script>
+<script src="js/app.js?v=38"></script>
+<script src="js/toolbar.js?v=38"></script>
+<script src="js/pages.js?v=38"></script>
 <script src="../js/google-auth.js?v=101"></script>
-<script src="js/drive.js?v=37"></script>
-<script src="js/notes.js?v=37"></script>
-<script src="js/scrap.js?v=37"></script>
-<script src="js/sync.js?v=37"></script>
-<script src="js/homeset.js?v=37"></script>
-<script src="js/library.js?v=37"></script>
-<script src="js/quick.js?v=37"></script>
-<script src="js/palette.js?v=37"></script>
-<script src="js/slide.js?v=37"></script>
+<script src="js/drive.js?v=38"></script>
+<script src="js/notes.js?v=38"></script>
+<script src="js/scrap.js?v=38"></script>
+<script src="js/sync.js?v=38"></script>
+<script src="js/homeset.js?v=38"></script>
+<script src="js/library.js?v=38"></script>
+<script src="js/quick.js?v=38"></script>
+<script src="js/palette.js?v=38"></script>
+<script src="js/slide.js?v=38"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 本を開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

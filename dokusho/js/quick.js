@@ -187,6 +187,7 @@
     if (trayOn) hideTray(); else hideEdge();
   }, true);
   App.hooks.singleTap = function () {
+    if (window.Scrap && Scrap.justLeft()) return; // 切り抜きを選ぶのをやめるためにたたいたとき
     if (performance.now() - closedAt < 900) return; // 帯・インデックスを消すためにたたいたとき
     if (focusOn()) { if (tray.hidden) showTray(); else hideTray(); return; }
     if (!S.hasFile) return;

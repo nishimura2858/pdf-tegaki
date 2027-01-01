@@ -240,7 +240,7 @@
   /* 切り抜き（cut: そのページの中の四角。ページに対する割合 { x, y, w, h }）
      スクラップブックには、元のページと同じ大きさの白い紙を作り、切り抜いた絵を、元の大きさのまま、まん中（box）に貼る。
      書き込みは四角の中だけを、付箋は四角の中にあるものを、貼った所へ移して写す。
-     貼ったあとは、スクラップブックの中で動かしたり、大きさを変えたりできる（editPiece） */
+     貼ったあとは、スクラップブックの中で動かしたり、大きさを変えたり、回したりできる（editPiece） */
   var r4 = function (v) { return Math.round(v * 1e4) / 1e4; };
   // 四角 a の中の点を、四角 b の同じ場所へ
   function mapPt(p, a, b) { return [r4((p[0] - a.x) / a.w * b.w + b.x), r4((p[1] - a.y) / a.h * b.h + b.y), p[2]]; }
@@ -540,20 +540,90 @@
   $('moreBtn').addEventListener('click', markBw);
   App.on('page', markBw); App.on('open', markBw);
 
-  /* ---------- 切り抜きを動かす・大きさを変える（スクラップブックの中で） ----------
-     切り抜きの上の書き込み・付箋も一緒に動く（始めたときに、切り抜きの中にあったもの）。
-     動かしている間は、紙の絵を隠して、切り抜きの絵（pv）を動かして見せる。終えたら item.box を保存して描き直す */
+  /* ---------- 切り抜きを動かす・大きさを変える・回す（スクラップブックの中で） ----------
+     指で軽くたたくと選べて、そのまま 1本指で移動・2本指（または角）で大きさ・2本指のひねり（または上の丸）で向き。
+     まわりをたたくと終わり。指を離すたびに保存し、「元に戻す」で1回ずつ戻せる。
+     切り抜きの上の書き込み・付箋も一緒に動く（選んだときに、切り抜きの上にあったもの）。
+     記録は box（紙に対する割合。回す前の四角）と rot（まん中を軸に、右回りの度。0 のときは持たない）。
+     選んでいる間は、紙の絵を隠して、切り抜きの絵（pv）を動かして見せる */
   function isPiece(n) { return !!topPiece(n); }
   // そのページの、動かせる切り抜き（ページ全体を写した絵は動かせない）。x, y があれば、その場所にあるもの。重なっていたら、いちばん上
   function topPiece(n, x, y) {
     var it = itemAt(n);
-    return it ? Source.pieces(it).filter(function (q) { return q.box && (x === undefined || inBox(q.box, x, y)); }).pop() || null : null;
+    return it ? Source.pieces(it).filter(function (q) { return q.box && (x === undefined || onPiece(it, q, x, y, it.w * 0.01)); }).pop() || null : null;
   }
-  var pe = null, peEl = $('pieceEd'), peBox = peEl.querySelector('.pe-box'), peBar = $('pieceBar');
-  function inBox(b, x, y) { return x >= b.x - 0.01 && x <= b.x + b.w + 0.01 && y >= b.y - 0.01 && y <= b.y + b.h + 0.01; }
+  var pe = null, pd = null, peEl = $('pieceEd'), peBox = peEl.querySelector('.pe-box'), peBar = $('pieceBar');
+  var RAD = Math.PI / 180, leftAt = -1e9, pickedAt = -1e9, leaveP = Promise.resolve();
+  function norm(a) { a = Math.round((a % 360 + 360) % 360 * 10) / 10; return a >= 360 ? 0 : a; }
+  function snapRot(a) { var q = Math.round(a / 90) * 90; return norm(Math.abs(a - q) < 4 ? q : a); } // まっすぐの近くでは、ぴたっと合わせる
+  function setPos(q, box, rot) { q.box = box; if (rot) q.rot = rot; else delete q.rot; }
+  function rbox(b) { return { x: r4(b.x), y: r4(b.y), w: r4(b.w), h: r4(b.h) }; }
+  // 紙の上の点（割合）が、切り抜きの上か。it: 紙の大きさ、pad: ゆとり（紙の単位）
+  function onPiece(it, q, x, y, pad) {
+    var b = q.box, a = -(q.rot || 0) * RAD, dx = (x - b.x - b.w / 2) * it.w, dy = (y - b.y - b.h / 2) * it.h;
+    return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= b.w * it.w / 2 + pad && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= b.h * it.h / 2 + pad;
+  }
+  // 回した切り抜きを囲む、まっすぐな四角の半分の大きさ（割合）
+  function half(b, rot, it) {
+    var c = Math.abs(Math.cos(rot * RAD)), s = Math.abs(Math.sin(rot * RAD)), w = b.w * it.w / 2, h = b.h * it.h / 2;
+    return [(w * c + h * s) / it.w, (w * s + h * c) / it.h];
+  }
+  // 紙からはみ出さないように、まん中の位置をおさえる（紙より大きいときは、まん中へ）
+  function fitBox(b, rot, it) {
+    var e = half(b, rot, it), ex = Math.min(0.5, e[0]), ey = Math.min(0.5, e[1]);
+    return { x: Math.max(ex, Math.min(1 - ex, b.x + b.w / 2)) - b.w / 2, y: Math.max(ey, Math.min(1 - ey, b.y + b.h / 2)) - b.h / 2, w: b.w, h: b.h };
+  }
+  function insideBox(b, rot, it) {
+    var e = half(b, rot, it), x = b.x + b.w / 2, y = b.y + b.h / 2, t = 1e-4;
+    return x - e[0] >= -t && x + e[0] <= 1 + t && y - e[1] >= -t && y + e[1] <= 1 + t;
+  }
+  // 紙 A の場所 a { box, rot } にある点を、紙 B の場所 b の、切り抜きの同じ所へ
+  function mover(a, A, b, B) {
+    var p = a.box, q = b.box, k = q.w * B.w / (p.w * A.w), t = ((b.rot || 0) - (a.rot || 0)) * RAD, c = Math.cos(t) * k, s = Math.sin(t) * k;
+    return function (pt) {
+      var x = (pt[0] - p.x - p.w / 2) * A.w, y = (pt[1] - p.y - p.h / 2) * A.h;
+      return [App.r4(q.x + q.w / 2 + (x * c - y * s) / B.w), App.r4(q.y + q.h / 2 + (x * s + y * c) / B.h), pt[2]];
+    };
+  }
+  function moveStroke(s, f, k) { // f: mover、k: 太さの倍率
+    var y = clone(s); delete y.link; // 見開きの反対のページに続いていた線も、動かしたらつながりを切る
+    y.points = s.points.map(f);
+    y.width = Math.round(Math.max(0.5, Math.min(200, (+s.width || 4) * k)) * 100) / 100;
+    return y;
+  }
+  function moveNote(t, f, k) { // 付箋は、文字が読めるように向きを変えない
+    var y = clone(t), p = f([t.x, t.y]), tk = +t.k >= 0.5 && +t.k <= 2 ? +t.k : 1;
+    y.x = p[0]; y.y = p[1];
+    tk = Math.max(0.5, Math.min(2, Math.round(tk * k * 20) / 20));
+    if (tk === 1) delete y.k; else y.k = tk;
+    return y;
+  }
+  /* その線は、どの切り抜きの上に書いたものか（なければ null）。線に沿って点を取り、いちばん多く乗っている切り抜き（同じなら上のもの）。
+     まっすぐなマーカーは両端の2点しか記録がないので、間も調べる。太さのぶん、ふちから少し出ていても乗っているとみなす */
+  function strokeOwner(it, s) {
+    if (!s || s.tool === 'image' || !s.points || !s.points.length) return null;
+    var P = s.points, pad = it.w * 0.01 + (+s.width || 4) * (s.tool === 'highlighter' ? 5 : 1) * it.w / 2000, T = [], i, j;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    P.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    if (P.length === 1) T.push(P[0]);
+    for (i = 1; i < P.length; i++) {
+      var a = P[i - 1], b = P[i], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.008));
+      for (j = 0; j < k; j++) T.push([a[0] + (b[0] - a[0]) * (j + 0.5) / k, a[1] + (b[1] - a[1]) * (j + 0.5) / k]);
+    }
+    var best = null, top = 0.4;
+    Source.pieces(it).filter(function (q) { return q.box; }).reverse().forEach(function (q) {
+      var on = T.filter(function (p) { return onPiece(it, q, p[0], p[1], pad); }).length / T.length;
+      if (onPiece(it, q, (x0 + x1) / 2, (y0 + y1) / 2, 0)) on = Math.max(on, 0.5); // 丸で囲んだ線など
+      if (on > top + 1e-6) { top = on; best = q; }
+    });
+    return best;
+  }
+
   async function editPiece(n, p) { // p: どの切り抜きか（省くと、いちばん上）
-    if (pe) await donePiece();
-    if (!isPiece(n) || App.busy()) return;
+    if (pe) donePiece();
+    if (App.busy()) return; // 待つ前に見る（触れたまま待って始めたときは、このあと「指を使っている最中」になる）
+    await leaveP;
+    if (pe || ca || !isPiece(n)) return;
     if (!App.focusPage(n)) { // 見えていないページ: そのページへ行ってから
       App.goPage(n);
       await new Promise(function (r) { setTimeout(r, 450); });
@@ -563,17 +633,13 @@
     if (window.Quick) Quick.hideTray(true);
     var it = itemAt(S.page), ps = Source.pieces(it);
     if (!p || ps.indexOf(p) < 0) p = topPiece(S.page);
-    var pn = S.page, ims = await Promise.all(ps.map(function (q) { return Source.pageImage(q.id, !!q.bw); }));
-    if (S.page !== pn || pe || ca || !S.hasFile) return;
-    var b0 = clone(p.box), st0 = clone(S.strokes[S.page] || []), nt0 = clone(S.notes[S.page] || []);
-    pe = { n: S.page, it: it, p: p, ps: ps, ims: ims, b0: b0, b: clone(b0), st0: st0, nt0: nt0,
-      selS: st0.map(function (s) {
-        if (!s || s.tool === 'image' || !s.points || !s.points.length) return false;
-        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-        s.points.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
-        return inBox(b0, (x0 + x1) / 2, (y0 + y1) / 2);
-      }),
-      selN: nt0.map(function (t) { return inBox(b0, t.x, t.y); }) };
+    var pn = S.page, key = S.key, ims = await Promise.all(ps.map(function (q) { return Source.pageImage(q.id, !!q.bw); }));
+    if (S.page !== pn || S.key !== key || pe || ca || !S.hasFile) return;
+    var b0 = clone(p.box), r0 = p.rot || 0, st0 = (S.strokes[pn] || []).slice(), nt0 = (S.notes[pn] || []).slice();
+    pe = { n: pn, it: it, p: p, ps: ps, ims: ims, b0: b0, r0: r0, b: clone(b0), r: r0, st0: st0, nt0: nt0,
+      sb: b0, sr: r0, ss: st0, sn: nt0, // 最後に保存したときの様子
+      selS: st0.map(function (s) { return strokeOwner(it, s) === p; }),
+      selN: nt0.map(function (t) { return topPiece(pn, t.x, t.y) === p; }) };
     // 切り抜きの絵を、紙の絵の代わりに見せる
     var pv = document.createElement('canvas'); pv.id = 'piecePv';
     App.wrap.insertBefore(pv, $('ink'));
@@ -585,156 +651,241 @@
     document.body.classList.add('piece-on');
     drawPiece();
   }
+  var drawT = 0;
+  function drawSoon() { if (!drawT) drawT = requestAnimationFrame(function () { drawT = 0; drawPiece(); }); }
   function drawPiece() {
+    if (drawT) { cancelAnimationFrame(drawT); drawT = 0; }
     if (!pe) return;
-    var b = pe.b, pv = pe.pv, r = App.wrap.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    var b = pe.b, pv = pe.pv, r = App.wrap.getBoundingClientRect();
+    var d = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(9e6 / Math.max(1, r.width * r.height)));
     var W = Math.max(1, Math.round(r.width * d)), H = Math.max(1, Math.round(r.height * d));
     if (pv.width !== W || pv.height !== H) { pv.width = W; pv.height = H; }
     var x = pv.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    Source.drawPieces(x, pe.ps.map(function (q) { return q === pe.p ? { box: b } : q; }), pe.ims, W, H);
+    Source.drawPieces(x, pe.ps.map(function (q) { return q === pe.p ? { box: b, rot: pe.r } : q; }), pe.ims, W, H);
     peBox.style.left = (b.x * 100) + '%'; peBox.style.top = (b.y * 100) + '%';
     peBox.style.width = (b.w * 100) + '%'; peBox.style.height = (b.h * 100) + '%';
-    $('pieceSize').textContent = Math.round(b.w / pe.p.cut.w * 100) + '%';
+    peBox.style.transform = pe.r ? 'rotate(' + pe.r + 'deg)' : '';
+    if (!pd) { // 回す丸が画面の外に出るときは、反対側に付ける
+      var a = pe.r * RAD, hh = b.h * r.height / 2 + 40, hx = r.left + (b.x + b.w / 2) * r.width + Math.sin(a) * hh, hy = r.top + (b.y + b.h / 2) * r.height - Math.cos(a) * hh;
+      var sr = App.stage.getBoundingClientRect();
+      peBox.classList.toggle('low', hx < sr.left + 14 || hx > sr.right - 14 || hy < sr.top + 14 || hy > sr.bottom - 14);
+      // 上のボタンの帯に隠れるときは、帯を下に出す
+      var e = half(b, pe.r, pe.it)[1] * r.height, m = r.top + (b.y + b.h / 2) * r.height;
+      peBar.classList.toggle('down', m - e < 66 && m + e < window.innerHeight - 150);
+    }
+    var deg = Math.round(pe.r > 180 ? pe.r - 360 : pe.r);
+    $('pieceSize').textContent = Math.round(b.w / pe.p.cut.w * 100) + '%' + (deg ? '・' + deg + '°' : '');
     // 書き込み・付箋も一緒に
     var n = pe.n;
-    S.strokes[n] = pe.st0.map(function (s, i) { return pe.selS[i] ? moveStroke(s, pe.b0, b) : s; });
-    S.notes[n] = pe.nt0.map(function (t, i) { return pe.selN[i] ? moveNote(t, pe.b0, b) : t; });
+    if (samePos(b, pe.r, pe.b0, pe.r0)) { S.strokes[n] = pe.st0.slice(); S.notes[n] = pe.nt0.slice(); }
+    else {
+      var f = mover({ box: pe.b0, rot: pe.r0 }, pe.it, { box: b, rot: pe.r }, pe.it), k = b.w / pe.b0.w;
+      S.strokes[n] = pe.st0.map(function (s, i) { return pe.selS[i] ? moveStroke(s, f, k) : s; });
+      S.notes[n] = pe.nt0.map(function (t, i) { return pe.selN[i] ? moveNote(t, f, k) : t; });
+    }
     if (!S.notes[n].length) delete S.notes[n];
     App.drawInk();
   }
-  // 四角 b0 の中の書き込み・付箋を、四角 b へ（大きさも合わせる）
-  function moveStroke(s, b0, b) {
-    var y = clone(s);
-    y.points = s.points.map(function (p) { return mapPt(p, b0, b); });
-    y.width = Math.round(Math.max(0.5, Math.min(200, (+s.width || 4) * b.w / b0.w)) * 100) / 100;
-    return y;
+  function samePos(a, r, b, s) { return r === s && ['x', 'y', 'w', 'h'].every(function (k) { return Math.abs(a[k] - b[k]) < 1e-4; }); }
+  // 「元に戻す」の記録。strokes, notes: 動かす前の書き込み・付箋、to: 動かしたあとの付箋
+  function pushMove(n, q, box, rot, strokes, notes, to) {
+    App.pushUndo(n);
+    var u = S.undo[S.undo.length - 1];
+    u.strokes = strokes.slice();
+    u.ext = { id: q.id, box: box, rot: rot, notes: notes.filter(function (t) { return to.indexOf(t) < 0; }).map(function (t) { return { id: t.id, x: t.x, y: t.y, k: t.k }; }) };
   }
-  function moveNote(t, b0, b) {
-    var y = clone(t), p = mapPt([t.x, t.y], b0, b), tk = +t.k >= 0.5 && +t.k <= 2 ? +t.k : 1;
-    y.x = p[0]; y.y = p[1];
-    tk = Math.max(0.5, Math.min(2, Math.round(tk * b.w / b0.w * 20) / 20));
-    if (tk === 1) delete y.k; else y.k = tk;
-    return y;
+  // 指を離すたびに: 変わっていれば保存する（選んだまま）
+  function keepPiece() {
+    var p = pe; if (!p) return;
+    drawPiece();
+    if (samePos(p.b, p.r, p.sb, p.sr)) return;
+    var box = rbox(p.b), rot = p.r;
+    pushMove(p.n, p.p, p.sb, p.sr, p.ss, p.sn, S.notes[p.n] || []);
+    setPos(p.p, box, rot);
+    p.b = clone(box); p.sb = box; p.sr = rot; p.ss = S.strokes[p.n].slice(); p.sn = (S.notes[p.n] || []).slice(); p.dirty = true;
+    App.commit(p.n);
+    patchItems(S.key, function (items) { setBox(items, p.p.id, box, rot); }).catch(saveErr);
   }
-  // 編集の表示を終える。戻り値: 紙の絵を元どおり見せる（描き直してから呼ぶと、ちらつかない）
+  function saveErr(e) { console.error(e); App.setStatus('切り抜きの場所を保存できませんでした（端末の空きが足りない可能性があります）'); }
+  // 「元に戻す」「やり直す」（app.js の applySnapshot から）。今の様子を返す
+  App.hooks.pieceUndo = function (x) {
+    var q = Source.pics(curItems).filter(function (y) { return y.id === x.id; })[0];
+    if (!q || S.kind !== 'scrap') return null;
+    var now = { id: x.id, box: q.box, rot: q.rot || 0, notes: [] };
+    x.notes.forEach(function (o) {
+      Object.keys(S.notes).forEach(function (n) { S.notes[n].forEach(function (t) {
+        if (t.id !== o.id) return;
+        now.notes.push({ id: t.id, x: t.x, y: t.y, k: t.k });
+        t.x = o.x; t.y = o.y; if (o.k === undefined) delete t.k; else t.k = o.k;
+      }); });
+    });
+    setPos(q, x.box, x.rot);
+    patchItems(S.key, function (items) { setBox(items, x.id, x.box, x.rot); }).catch(saveErr);
+    return now;
+  };
+  App.on('beforeUndo', function () { donePiece(); });
+  // 選ぶのをやめる。戻り値: 紙の絵を元どおり見せる
   function leavePiece() {
     var pv = pe.pv;
-    pe = null; pd = null;
-    peEl.hidden = true; peBar.hidden = true;
+    pe = null; pd = null; leftAt = performance.now();
+    peEl.hidden = true; peBar.hidden = true; peEl.classList.remove('held');
     document.body.classList.remove('piece-on');
     return function () {
       if (pv.parentNode) pv.remove();
-      if (pe) return; // もう次の切り抜きを動かし始めている
+      if (pe) return; // もう次の切り抜きを選んでいる
       $('pdfc').style.visibility = ''; var hp = $('hipdf'); if (hp) hp.style.visibility = '';
     };
   }
-  async function donePiece() {
-    var p = pe; if (!p) return;
-    var show = leavePiece();
-    var b = p.b, same = ['x', 'y', 'w', 'h'].every(function (k) { return Math.abs(b[k] - p.b0[k]) < 1e-4; });
-    if (same) { S.strokes[p.n] = p.st0; S.notes[p.n] = p.nt0; if (!p.nt0.length) delete S.notes[p.n]; App.drawInk(); show(); return; }
-    var box = { x: r4(b.x), y: r4(b.y), w: r4(b.w), h: r4(b.h) };
-    p.p.box = box;
-    S.undo = []; S.redo = []; // 切り抜きの場所は取り消せないので、書き込みの取り消しとずれないように履歴を消す
-    App.commit(p.n);
-    await patchItems(S.key, function (items) { setBox(items, p.p.id, box); });
-    try { await App.repaint(p.n); } catch (e) {}
+  function donePiece() {
+    var p = pe; if (!p) return leaveP;
+    keepPiece();
+    var show = leavePiece(), c = $('pdfc');
+    if (!p.dirty) { show(); return leaveP; }
+    // 動かしたあとの絵を、先に紙へ写しておく（すぐ書き始めたり、めくったりしても、前の絵が出ないように）
+    if (S.page === p.n && c.width) c.getContext('2d').drawImage(p.pv, 0, 0, c.width, c.height);
     show();
+    return (leaveP = Promise.resolve(App.repaint(p.n)).catch(function () {}));
   }
-  // 動かす（中を引っぱる）・大きさを変える（角を引っぱる。縦横の比はそのまま）
-  var pd = null;
+
+  /* 指の動き。pd: つかんでいる最中 { id, h（どこをつかんだか。'' は中）, a（1本目の始めの位置）, a1（今）, id2, c, c1（2本目）, r（紙の四角）, b, rot（始めの様子） } */
+  function grabAt(id, h, x, y) {
+    pd = { id: id, h: h, a: [x, y], a1: [x, y], id2: null, r: App.wrap.getBoundingClientRect(), b: clone(pe.b), rot: pe.r, t0: performance.now(), moved: false };
+  }
   peEl.addEventListener('pointerdown', function (e) {
     if (!pe || pd) return;
     e.preventDefault();
-    var h = e.target.closest('.pe-h'), r = App.wrap.getBoundingClientRect();
-    if (!h && !e.target.closest('.pe-box')) { // 同じページの、ほかの切り抜きを押した: そちらに切りかえる
-      var o = topPiece(pe.n, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), n = pe.n;
-      if (o && o !== pe.p) donePiece().then(function () { return editPiece(n, o); });
-      return;
-    }
-    pd = { id: e.pointerId, h: h ? h.dataset.h : '', x: e.clientX, y: e.clientY, r: r, b: clone(pe.b) };
+    var h = e.target.closest('.pe-h');
+    grabAt(e.pointerId, h ? h.dataset.h : '', e.clientX, e.clientY);
     try { peEl.setPointerCapture(e.pointerId); } catch (er) {}
   });
-  peEl.addEventListener('pointermove', function (e) {
-    if (!pd || e.pointerId !== pd.id || !pe) return;
+  // つかんでいる間の2本目の指は、どこに触れても大きさ・向きに使う。それ以外で切り抜きの外に触れたら、選ぶのをやめる
+  document.addEventListener('pointerdown', function (e) {
+    if (!pe || peBar.contains(e.target)) return;
+    if (pd) {
+      if (e.pointerId === pd.id) return;
+      e.preventDefault(); e.stopPropagation();
+      if (pd.id2 !== null || pd.h || e.pointerType !== 'touch') return;
+      var a = pd.a1, r = pd.r, id = pd.id, t0 = pd.t0;
+      grabAt(id, '', a[0], a[1]);
+      pd.r = r; pd.t0 = t0; pd.moved = true; pd.id2 = e.pointerId; pd.c = pd.c1 = [e.clientX, e.clientY];
+      return;
+    }
+    if (!peEl.contains(e.target)) donePiece();
+  }, true);
+  function pdMove(e) {
+    if (!pd || !pe) return;
+    if (e.pointerId === pd.id) pd.a1 = [e.clientX, e.clientY];
+    else if (e.pointerId === pd.id2) pd.c1 = [e.clientX, e.clientY];
+    else return;
     e.preventDefault();
-    var r = pd.r, b = pd.b, dx = (e.clientX - pd.x) / r.width, dy = (e.clientY - pd.y) / r.height, nb;
-    if (!pd.h) {
-      if (leaving(e.clientX, e.clientY)) { startCarry(e.clientX, e.clientY, pd.x, pd.y, r, b, e.pointerId); return; }
-      nb = { x: Math.max(0, Math.min(1 - b.w, b.x + dx)), y: Math.max(0, Math.min(1 - b.h, b.y + dy)), w: b.w, h: b.h };
+    gesture();
+  }
+  function gesture() {
+    var r = pd.r, b = pd.b, it = pe.it, rot = pd.rot, dx = pd.a1[0] - pd.a[0], dy = pd.a1[1] - pd.a[1];
+    if (!pd.moved) { if (Math.hypot(dx, dy) < 5) return; pd.moved = true; }
+    var W = b.w * r.width, H = b.h * r.height, cx = (b.x + b.w / 2) * r.width, cy = (b.y + b.h / 2) * r.height; // 紙の左上から（ピクセル）
+    var make = function (k, x, y) { return { x: x / r.width - b.w * k / 2, y: y / r.height - b.h * k / 2, w: b.w * k, h: b.h * k }; };
+    var kMax = Math.min(1 / b.w, 1 / b.h), kMin = Math.min(1, 0.08 / b.w);
+    if (pd.id2 !== null) { // 2本指: 広げる・ひねる・動かす
+      var v0 = [pd.c[0] - pd.a[0], pd.c[1] - pd.a[1]], v1 = [pd.c1[0] - pd.a1[0], pd.c1[1] - pd.a1[1]];
+      var k = Math.max(kMin, Math.min(kMax, Math.hypot(v1[0], v1[1]) / Math.max(20, Math.hypot(v0[0], v0[1]))));
+      pe.r = snapRot(rot + (Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0])) / RAD);
+      var t = (pe.r - rot) * RAD, mx = (pd.a[0] + pd.c[0]) / 2 - r.left, my = (pd.a[1] + pd.c[1]) / 2 - r.top;
+      var nx = (pd.a1[0] + pd.c1[0]) / 2 - r.left, ny = (pd.a1[1] + pd.c1[1]) / 2 - r.top, ox = (cx - mx) * k, oy = (cy - my) * k;
+      pe.b = fitBox(make(k, nx + ox * Math.cos(t) - oy * Math.sin(t), ny + ox * Math.sin(t) + oy * Math.cos(t)), pe.r, it);
+    } else if (pd.h === 'rot') {
+      var g0 = Math.atan2(pd.a[1] - r.top - cy, pd.a[0] - r.left - cx), g1 = Math.atan2(pd.a1[1] - r.top - cy, pd.a1[0] - r.left - cx);
+      pe.r = snapRot(rot + (g1 - g0) / RAD);
+      pe.b = fitBox(b, pe.r, it);
+    } else if (pd.h) { // 角: 反対の角を止めて、縦横の比を変えずに広げる・縮める
+      var c = Math.cos(rot * RAD), s = Math.sin(rot * RAD), sx = pd.h.indexOf('l') >= 0 ? -1 : 1, sy = pd.h.indexOf('t') >= 0 ? -1 : 1;
+      var lx = dx * c + dy * s, ly = -dx * s + dy * c; // 切り抜きの向きで見た動き
+      var kk = Math.max((W + lx * sx) / W, (H + ly * sy) / H);
+      if (kk < 1) kk = Math.max(0, 1 + (lx * sx * W + ly * sy * H) / (W * W + H * H));
+      var at = function (q) { var u = sx * W * (q - 1) / 2, v = sy * H * (q - 1) / 2; return make(q, cx + u * c - v * s, cy + u * s + v * c); };
+      kk = Math.max(kMin, Math.min(kMax, kk));
+      if (kk > 1 && insideBox(b, rot, it) && !insideBox(at(kk), rot, it)) { // 紙の端まで
+        var lo = 1, hi = kk; for (var i = 0; i < 14; i++) { var mid = (lo + hi) / 2; if (insideBox(at(mid), rot, it)) lo = mid; else hi = mid; }
+        kk = lo;
+      }
+      pe.b = at(kk);
     } else {
-      // つかんだ角の反対の角を止めて、縦横の比を変えずに広げる・縮める
-      var L = pd.h.indexOf('l') >= 0, T = pd.h.indexOf('t') >= 0;
-      var ax = L ? b.x + b.w : b.x, ay = T ? b.y + b.h : b.y, ratio = b.h / b.w;
-      var px = (L ? b.x : b.x + b.w) + dx, py = (T ? b.y : b.y + b.h) + dy;
-      var w = Math.max(Math.abs(px - ax), Math.abs(py - ay) / ratio);
-      var maxW = Math.min(L ? ax : 1 - ax, (T ? ay : 1 - ay) / ratio), minW = Math.min(b.w, 0.08);
-      w = Math.max(minW, Math.min(maxW, w));
-      nb = { x: L ? ax - w : ax, y: T ? ay - w * ratio : ay, w: w, h: w * ratio };
+      if (leaving(pd.a1[0], pd.a1[1], pd.a)) { startCarry(pd.a1[0], pd.a1[1], pd.a[0], pd.a[1], r, b, pd.id); return; }
+      pe.b = fitBox(make(1, cx + dx, cy + dy), rot, it);
     }
-    pe.b = nb; drawPiece();
-  });
-  function pdEnd(e) { if (pd && e.pointerId === pd.id) pd = null; }
-  peEl.addEventListener('pointerup', pdEnd);
-  peEl.addEventListener('pointercancel', pdEnd);
+    drawSoon();
+  }
+  function pdEnd(e) {
+    if (!pd || !pe || (e.pointerId !== pd.id && e.pointerId !== pd.id2)) return;
+    var g = pd, off = e.type === 'pointercancel';
+    if (g.id2 !== null && !off) { // 2本のうち1本を離した: 残った指で、そのまま動かせる
+      var rest = e.pointerId === g.id ? [g.id2, g.c1] : [g.id, g.a1];
+      grabAt(rest[0], '', rest[1][0], rest[1][1]); pd.moved = true; pd.quiet = true;
+      return;
+    }
+    pd = null;
+    peEl.classList.remove('held'); peBar.hidden = false;
+    if (off) { pe.b = clone(pe.sb); pe.r = pe.sr; drawPiece(); return; } // OSに取り消された: 元の場所へ
+    keepPiece();
+    if (g.moved || g.h || g.hold || performance.now() - g.t0 > 300) return;
+    // 選んである切り抜きを、もう一度たたいた: 選ぶのをやめる（すぐ2回なら拡大、全画面なら道具の帯も出す）
+    var twice = performance.now() - pickedAt < 380;
+    donePiece();
+    if (twice) App.tapZoom(e.clientX, e.clientY);
+    else if (document.body.classList.contains('focus') && App.hooks.singleTap) { leftAt = -1e9; App.hooks.singleTap(e.clientX, e.clientY); }
+  }
+  window.addEventListener('pointermove', pdMove, true);
+  window.addEventListener('pointerup', pdEnd, true);
+  window.addEventListener('pointercancel', pdEnd, true);
   $('pieceDone').addEventListener('click', function () { donePiece(); });
-  $('pieceReset').addEventListener('click', function () { // 切り抜いたときの大きさに戻す（まん中はそのまま）
+  $('pieceReset').addEventListener('click', function () { // 切り抜いたときの大きさ・向きに戻す（まん中はそのまま）
     if (!pe) return;
-    var c = pe.p.cut, b = pe.b, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    pe.b = { x: Math.max(0, Math.min(1 - c.w, cx - c.w / 2)), y: Math.max(0, Math.min(1 - c.h, cy - c.h / 2)), w: c.w, h: c.h };
-    drawPiece();
+    var c = pe.p.cut, b = pe.b;
+    pe.r = 0;
+    pe.b = fitBox({ x: b.x + b.w / 2 - c.w / 2, y: b.y + b.h / 2 - c.h / 2, w: c.w, h: c.h }, 0, pe.it);
+    keepPiece();
   });
-  // 切り抜きを指で長押しすると、そのままつかんで動かせる（離すと、そこに置いて保存する）
-  App.hooks.hold = function (cx, cy) {
-    if (S.kind !== 'scrap' || pe || ca || App.busy()) return null;
-    var at = App.pageAt(cx, cy); if (!at || !isPiece(at.n)) return null;
-    var r = at.rect, grabbed = topPiece(at.n, (cx - r.left) / r.width, (cy - r.top) / r.height);
-    if (!grabbed) return null;
-    var g = { x: cx, y: cy, last: null, end: null, b: null, r: null, raf: 0 };
-    function apply() {
-      g.raf = 0;
-      if (!pe || !g.b || !g.last) return;
-      var b = g.b, dx = (g.last.clientX - g.x) / g.r.width, dy = (g.last.clientY - g.y) / g.r.height;
-      pe.b = { x: Math.max(0, Math.min(1 - b.w, b.x + dx)), y: Math.max(0, Math.min(1 - b.h, b.y + dy)), w: b.w, h: b.h };
-      drawPiece();
-    }
-    function finish() {
-      if (g.raf) { cancelAnimationFrame(g.raf); apply(); }
-      if (g.end === 'cancel' && pe) pe.b = clone(pe.b0); // OSに取り消された: 元の場所へ
-      var moved = pe && ['x', 'y'].some(function (k) { return Math.abs(pe.b[k] - pe.b0[k]) > 1e-4; });
-      donePiece().then(function () { if (moved) App.setStatus('切り抜きを動かしました'); });
-    }
-    editPiece(at.n, grabbed).then(function () {
-      if (!pe) return;
-      g.b = clone(pe.b); g.r = App.wrap.getBoundingClientRect();
+  $('pieceTurn').addEventListener('click', function () { // 右に90°（紙に入らないときだけ、入るまで縮める）
+    if (!pe) return;
+    var b = pe.b, rot = norm(pe.r + 90), e = half(b, rot, pe.it), k = Math.min(1, 0.5 / e[0], 0.5 / e[1]);
+    pe.r = rot;
+    pe.b = fitBox({ x: b.x + b.w * (1 - k) / 2, y: b.y + b.h * (1 - k) / 2, w: b.w * k, h: b.h * k }, rot, pe.it);
+    keepPiece();
+  });
+  // 軽くたたくと選べる（付箋を開く・貼るほうが先）
+  var noteTap = App.hooks.tap;
+  function pieceAt(x, y) {
+    if (!S.hasFile || S.kind !== 'scrap') return null;
+    var at = App.pageAt(x, y); if (!at) return null;
+    var q = topPiece(at.n, (x - at.rect.left) / at.rect.width, (y - at.rect.top) / at.rect.height);
+    return q ? { n: at.n, q: q } : null;
+  }
+  App.hooks.tap = function (e) {
+    if (noteTap && noteTap(e)) return true;
+    var o = !ca && !App.busy() && pieceAt(e.clientX, e.clientY);
+    if (!o) return false;
+    pickedAt = performance.now();
+    editPiece(o.n, o.q).then(function () { if (pe && pe.p === o.q) App.setStatus('指で動かせます。2本指で、大きさと向きも変えられます。まわりをたたくと終わりです'); });
+    return true;
+  };
+  // 触れたまま少し待つと、選んでからたたき直さなくても、そのままつかんで動かせる
+  App.hooks.hold = function (cx, cy, id) {
+    if (pe || ca || App.busy()) return null;
+    var o = pieceAt(cx, cy); if (!o) return null;
+    var last = null, end = false;
+    editPiece(o.n, o.q).then(function () {
+      if (!pe || pe.p !== o.q || end) return;
+      grabAt(id, '', cx, cy); pd.hold = true;
       peEl.classList.add('held'); peBar.hidden = true;
-      // 絵の用意を待っている間に、もう別のページまで動かしていた
-      if (g.last && g.end !== 'cancel' && leaving(g.last.clientX, g.last.clientY)) {
-        startCarry(g.last.clientX, g.last.clientY, g.x, g.y, g.r, g.b, null);
-        if (g.end) endCarry(false);
-        return;
-      }
-      if (g.end) finish(); else { App.setStatus('置きたい所で離してください。画面の端まで持っていくと、ページがめくれます'); apply(); }
+      if (last) { pd.a1 = last; gesture(); }
     });
-    return {
-      move: function (pt, e) {
-        g.last = { clientX: e.clientX, clientY: e.clientY };
-        if (ca) { moveCarry(e.clientX, e.clientY); return; }
-        if (g.b && pe && leaving(e.clientX, e.clientY)) {
-          if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
-          startCarry(e.clientX, e.clientY, g.x, g.y, g.r, g.b, null); return;
-        }
-        if (g.b && !g.raf) g.raf = requestAnimationFrame(apply);
-      },
-      up: function (e) {
-        peEl.classList.remove('held');
-        if (ca) { endCarry(!!e && e.type === 'pointercancel'); return; }
-        g.end = e && e.type === 'pointercancel' ? 'cancel' : 'up';
-        if (g.b) finish();
-      }
+    return { // つかんだあとは、上の pdMove・pdEnd が受け取る
+      move: function (pt, e) { last = [e.clientX, e.clientY]; },
+      up: function () { end = true; }
     };
   };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) donePiece(); });
 
   /* ---------- 切り抜きを、別のページへ ----------
      つかんだまま、見開きのもう片方か、画面の端まで持っていくと、紙から離れて指についてくる（ca）。
@@ -749,7 +900,7 @@
     });
     touched(sid);
   }
-  function setBox(items, id, box) { Source.pics(items).forEach(function (q) { if (q.id === id) q.box = box; }); }
+  function setBox(items, id, box, rot) { Source.pics(items).forEach(function (q) { if (q.id === id) setPos(q, box, rot); }); }
   function byId(items, id) { return items.filter(function (x) { return x.id === id; })[0]; }
   // id の切り抜きをページから外す。外した記録を返す（もとからの絵なら、紙だけ残す）
   function takeOut(it, id) {
@@ -763,36 +914,49 @@
     if (S.vert) return y < r.top + EDGE ? -1 : y > r.bottom - EDGE ? 1 : 0;
     return x < r.left + EDGE ? -1 : x > r.right - EDGE ? 1 : 0;
   }
-  function leaving(x, y) {
+  function leaving(x, y, from) { // from: つかんだ場所。もともと端の近くをつかんだときは、端へ向けて動かすまで離れない
     if (S.total < 2) return false;
-    var at = App.pageAt(x, y);
-    return !!edgeDir(x, y) || !!(at && at.n !== pe.n);
+    var at = App.pageAt(x, y), d = edgeDir(x, y);
+    if (d && edgeDir(from[0], from[1]) === d && (S.vert ? y - from[1] : x - from[0]) * d < 20) d = 0;
+    return !!d || !!(at && at.n !== pe.n);
   }
   // x0, y0: つかんだ場所。r, b: そのときの紙と切り抜きの場所。pid: 編集の画面から引っぱったときの指
   function startCarry(x, y, x0, y0, r, b, pid) {
-    var p = pe, d = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(r.width * d), H = Math.round(r.height * d);
+    var d = Math.min(window.devicePixelRatio || 1, 2);
+    drawPiece(); // 書き込みを、今の場所に合わせておく
+    var p = pe, W = Math.round(r.width * d), H = Math.round(r.height * d);
     var on = function (sel) { return function (s, i) { return sel[i]; }; }, off = function (sel) { return function (s, i) { return !sel[i]; }; };
-    // 指についてくる絵: 切り抜き＋その上の書き込み・付箋
+    // 指についてくる絵: 切り抜き＋その上の書き込み・付箋（ふちからはみ出した線も入るように、まわりも含めて写す）
     var full = document.createElement('canvas'), fx = full.getContext('2d'), bb = pe.b;
     full.width = W; full.height = H;
-    Source.drawPieces(fx, [{ box: bb }], [p.ims[p.ps.indexOf(p.p)]], W, H);
+    Source.drawPieces(fx, [{ box: bb, rot: p.r }], [p.ims[p.ps.indexOf(p.p)]], W, H);
     App.drawList(fx, S.strokes[p.n].filter(on(p.selS)), W, H);
     var nt = (S.notes[p.n] || []).filter(on(p.selN));
     if (nt.length && App.hooks.drawNotes) App.hooks.drawNotes(fx, nt, W, H);
-    var g = document.createElement('canvas'), gw = Math.max(1, Math.round(bb.w * W)), gh = Math.max(1, Math.round(bb.h * H));
+    fx.save(); fx.translate((bb.x + bb.w / 2) * W, (bb.y + bb.h / 2) * H); fx.rotate(p.r * RAD);
+    fx.strokeStyle = getComputedStyle(peBox).borderTopColor; fx.lineWidth = 2 * d; fx.strokeRect(-bb.w * W / 2, -bb.h * H / 2, bb.w * W, bb.h * H); fx.restore();
+    var ex = half(bb, p.r, p.it), mx = bb.x + bb.w / 2, my = bb.y + bb.h / 2, u = [mx - ex[0], my - ex[1], mx + ex[0], my + ex[1]];
+    S.strokes[p.n].filter(on(p.selS)).forEach(function (s) {
+      var w = (+s.width || 4) * (s.tool === 'highlighter' ? 5 : 1) / 2000;
+      s.points.forEach(function (q) { u = [Math.min(u[0], q[0] - w), Math.min(u[1], q[1] - w), Math.max(u[2], q[0] + w), Math.max(u[3], q[1] + w)]; });
+    });
+    nt.forEach(function (t) { var nb = Notes.box(t), a = p.it.w / p.it.h; u = [Math.min(u[0], t.x - nb.w / 2), Math.min(u[1], t.y - nb.h * a / 2), Math.max(u[2], t.x + nb.w / 2), Math.max(u[3], t.y + nb.h * a / 2)]; });
+    u = [Math.max(0, u[0] - 0.004), Math.max(0, u[1] - 0.004), Math.min(1, u[2] + 0.004), Math.min(1, u[3] + 0.004)];
+    var g = document.createElement('canvas'), gw = Math.max(1, Math.round((u[2] - u[0]) * W)), gh = Math.max(1, Math.round((u[3] - u[1]) * H));
     g.id = 'pieceGhost'; g.width = gw; g.height = gh;
-    g.getContext('2d').drawImage(full, -bb.x * W, -bb.y * H);
+    g.getContext('2d').drawImage(full, -u[0] * W, -u[1] * H);
     full.width = full.height = 0;
-    g.style.width = bb.w * r.width + 'px'; g.style.height = bb.h * r.height + 'px';
+    g.style.width = (u[2] - u[0]) * r.width + 'px'; g.style.height = (u[3] - u[1]) * r.height + 'px';
     document.body.appendChild(g);
-    ca = { sid: S.key, n: p.n, it: p.it, p: p.p, b: clone(bb), b0: p.b0, st0: p.st0, nt0: p.nt0, inS: p.st0.filter(on(p.selS)), inN: p.nt0.filter(on(p.selN)),
-      g: g, w: bb.w * r.width, h: bb.h * r.height, dx: x0 - r.left - b.x * r.width, dy: y0 - r.top - b.y * r.height,
+    ca = { sid: S.key, n: p.n, it: p.it, p: p.p, b: clone(bb), b0: p.sb, r0: p.sr, rot: p.r, st0: p.ss, nt0: p.sn, inS: p.ss.filter(on(p.selS)), inN: p.sn.filter(on(p.selN)),
+      g: g, ox: (u[0] - bb.x) * r.width, oy: (u[1] - bb.y) * r.height, w: bb.w * r.width, h: bb.h * r.height, dx: x0 - r.left - b.x * r.width, dy: y0 - r.top - b.y * r.height, // 指から、切り抜きの左上（回す前の四角）まで
+     
       was: { gone: p.it.gone, more: p.it.more }, timer: 0, dir: 0, pid: pid };
     // もとの紙から外して見せる（保存は、置いたときに）
     var show = leavePiece();
     peEl.classList.remove('held');
-    S.strokes[ca.n] = p.st0.filter(off(p.selS));
-    S.notes[ca.n] = p.nt0.filter(off(p.selN)); if (!S.notes[ca.n].length) delete S.notes[ca.n];
+    S.strokes[ca.n] = p.ss.filter(off(p.selS));
+    S.notes[ca.n] = p.sn.filter(off(p.selN)); if (!S.notes[ca.n].length) delete S.notes[ca.n];
     takeOut(ca.it, ca.p.id);
     Promise.resolve(App.repaint(ca.n)).then(show, show);
     if (pid !== null) {
@@ -807,7 +971,7 @@
   function moveCarry(x, y) {
     if (!ca || ca.end) return;
     ca.x = x; ca.y = y;
-    ca.g.style.transform = 'translate3d(' + (x - ca.dx) + 'px,' + (y - ca.dy) + 'px,0)';
+    ca.g.style.transform = 'translate3d(' + (x - ca.dx + ca.ox) + 'px,' + (y - ca.dy + ca.oy) + 'px,0)';
     var dir = edgeDir(x, y);
     if (dir === ca.dir) return;
     ca.dir = dir; clearTimeout(ca.timer);
@@ -834,7 +998,7 @@
   async function endCarry(cancel) {
     var c = ca; if (!c || c.end) return;
     stopCarry();
-    var n = 0, box = null, id = c.p.id, made = '';
+    var n = 0, box = null, id = c.p.id, made = '', again = 0;
     try {
       if (!cancel) {
         // 紙を描き直している間は、隣のページが分からない（番号が -1）ので、少し待つ
@@ -847,19 +1011,23 @@
         var to = itemAt(n), kw = c.it.w / to.w, kh = c.it.h / to.h, b = c.b;
         // 紙の大きさが違っても、切り抜きの大きさは変えない（紙より大きいときだけ、入るまで縮める）
         var bw = b.w * kw, bh = b.h * kh, f = Math.min(1, 1 / bw, 1 / bh); bw *= f; bh *= f;
-        box = { x: r4(Math.max(0, Math.min(1 - bw, (gx - at.rect.left) / at.rect.width))), y: r4(Math.max(0, Math.min(1 - bh, (gy - at.rect.top) / at.rect.height))), w: r4(bw), h: r4(bh) };
+        box = rbox(fitBox({ x: (gx - at.rect.left) / at.rect.width, y: (gy - at.rect.top) / at.rect.height, w: bw, h: bh }, c.rot, to));
       }
       if (cancel || n === c.n) { // 同じページに置いた・取り消された
         putBack(c);
-        if (cancel) box = c.b0;
-        c.p.box = box;
-        S.strokes[c.n] = c.st0.map(function (s) { return c.inS.indexOf(s) >= 0 ? moveStroke(s, c.b0, box) : s; });
-        S.notes[c.n] = c.nt0.map(function (t) { return c.inN.indexOf(t) >= 0 ? moveNote(t, c.b0, box) : t; });
+        S.strokes[c.n] = c.st0; S.notes[c.n] = c.nt0;
+        if (!cancel) {
+          var f1 = mover({ box: c.b0, rot: c.r0 }, c.it, { box: box, rot: c.rot }, c.it), k1 = box.w / c.b0.w;
+          S.strokes[c.n] = c.st0.map(function (s) { return c.inS.indexOf(s) >= 0 ? moveStroke(s, f1, k1) : s; });
+          S.notes[c.n] = c.nt0.map(function (t) { return c.inN.indexOf(t) >= 0 ? moveNote(t, f1, k1) : t; });
+          pushMove(c.n, c.p, c.b0, c.r0, c.st0, c.nt0, S.notes[c.n]);
+          setPos(c.p, box, c.rot);
+        }
         if (!S.notes[c.n].length) delete S.notes[c.n];
-        S.undo = []; S.redo = [];
         App.commit(c.n);
-        await patchItems(c.sid, function (items) { setBox(items, id, box); });
+        if (!cancel) await patchItems(c.sid, function (items) { setBox(items, id, box, c.rot); });
         await App.repaint(c.n);
+        if (!cancel) again = c.n;
         return;
       }
       var main = c.p === c.it, nid = id;
@@ -874,6 +1042,7 @@
       var cut = Object.assign({}, c.p.cut, { w: r4(c.p.cut.w * kw * cs), h: r4(c.p.cut.h * kh * cs) }), toId = to.id, fromId = c.it.id;
       var make = function (q) { // q: もとの記録
         var y = { id: nid, w: q.w, h: q.h, cut: cut, box: box, from: q.from, at: q.at };
+        if (c.rot) y.rot = c.rot;
         if (q.bw) y.bw = true;
         if (!main && q.file) y.file = q.file;
         return clone(y);
@@ -885,8 +1054,9 @@
       await patchItems(c.sid, mv);
       if (S.key !== c.sid || !S.hasFile) return;
       to.more = (to.more || []).concat([make(c.p)]);
-      S.strokes[n] = (S.strokes[n] || []).concat(c.inS.map(function (s) { return moveStroke(s, c.b0, box); }));
-      var nt = (S.notes[n] || []).concat(c.inN.map(function (t) { return moveNote(t, c.b0, box); }));
+      var f = mover({ box: c.b0, rot: c.r0 }, c.it, { box: box, rot: c.rot }, to), k = box.w / c.b0.w;
+      S.strokes[n] = (S.strokes[n] || []).concat(c.inS.map(function (s) { return moveStroke(s, f, k); }));
+      var nt = (S.notes[n] || []).concat(c.inN.map(function (t) { return moveNote(t, f, k); }));
       if (nt.length) S.notes[n] = nt;
       S.undo = []; S.redo = [];
       App.commit(c.n); App.commit(n); App.flushSave();
@@ -904,7 +1074,7 @@
         App.commit(c.n); App.repaint(c.n);
       }
       App.setStatus('切り抜きを移せませんでした（端末の空きが足りない可能性があります）');
-    } finally { c.g.remove(); if (ca === c) ca = null; }
+    } finally { c.g.remove(); if (ca === c) ca = null; if (again && S.key === c.sid) editPiece(again, c.p); }
   }
   // 空になったページを、消すか残すか
   var eb = document.createElement('div'), ebIt = null, ebT = 0;
@@ -964,6 +1134,7 @@
       await patchItems(sid, function (items) {
         var A = byId(items, it.id), q = clone(takeOut(A, p.id));
         var x = { id: nid, w: A.w, h: A.h, from: q.from, at: q.at, cut: q.cut, box: q.box };
+        if (q.rot) x.rot = q.rot;
         if (q.bw) x.bw = true;
         if (!main && q.file) x.file = q.file;
         items.push(x);
@@ -1083,8 +1254,12 @@
           var bc = await Source.pageImage(ps[q].id, true);
           jpg = await (await Source.canvasBlob(bc, 'image/jpeg', 0.85)).arrayBuffer();
         }
-        var bx = ps[q].box || { x: 0, y: 0, w: 1, h: 1 }; // 切り抜きは、白い紙の box の所に
-        page.drawImage(await pdf.embedJpg(jpg), { x: bx.x * w, y: STRIP + h - (bx.y + bx.h) * h, width: bx.w * w, height: bx.h * h });
+        var bx = ps[q].box || { x: 0, y: 0, w: 1, h: 1 }; // 切り抜きは、白い紙の box の所に（rot: まん中を軸に右回り。PDFの角度は左回りで、左下が軸）
+        var em = await pdf.embedJpg(jpg), ra = -(ps[q].rot || 0) * RAD, hw = bx.w * w / 2, hh = bx.h * h / 2;
+        page.pushOperators(L.pushGraphicsState(), L.rectangle(0, STRIP, w, h), L.clip(), L.endPath());
+        page.drawImage(em, { x: (bx.x + bx.w / 2) * w - hw * Math.cos(ra) + hh * Math.sin(ra), y: STRIP + h - (bx.y + bx.h / 2) * h - hw * Math.sin(ra) - hh * Math.cos(ra),
+          width: hw * 2, height: hh * 2, rotate: L.degrees(ra / RAD) });
+        page.pushOperators(L.popGraphicsState());
       }
       var ops = strokeOps(L, page, (v.ann.pages || {})[i + 1], w, h, STRIP);
       // 線は、ページの絵の中だけに見せる（切り抜いたページでは、四角からはみ出した所がある）
@@ -1151,6 +1326,6 @@
     create: create, rename: rename, remove: remove, open: open, add: add, pick: pick, share: share, buildPdf: buildPdf,
     sourceOf: sourceOf, sourcesOf: sourcesOf, sourceText: sourceText, openSource: openSource, moving: function () { return !!(ca || pe); }, view: view, normalize: normalize, list: list,
     isBw: isBw, setBw: setBw, bwPick: bwPick, cancelCut: endCut,
-    isPiece: isPiece, editPiece: editPiece, editShown: function () { var n = shownPiece(); if (n) editPiece(n); }, donePiece: donePiece
+    isPiece: isPiece, editPiece: editPiece, justLeft: function () { return performance.now() - leftAt < 900; }, editShown: function () { var n = shownPiece(); if (n) editPiece(n); }, donePiece: donePiece
   };
 })();

@@ -1122,13 +1122,15 @@
   function applySnapshot(from, to) {
     var a = from.pop(); if (!a) return;
     emit('beforeUndo');
-    to.push({ page: a.page, strokes: (S.strokes[a.page] || []).slice(),
+    var ext = a.ext && hooks.pieceUndo ? hooks.pieceUndo(a.ext) : null; // スクラップの切り抜きの場所（scrap.js）
+    to.push({ page: a.page, strokes: (S.strokes[a.page] || []).slice(), ext: ext,
       also: a.also ? { page: a.also.page, strokes: (S.strokes[a.also.page] || []).slice() } : null });
     S.strokes[a.page] = a.strokes;
     scheduleSave(a.page);
     if (a.also) { S.strokes[a.also.page] = a.also.strokes; scheduleSave(a.also.page); refreshStillInk(); }
     emit('data');
     if (a.page !== S.page) { goPage(a.page); } else { drawInk(); updateUI(); }
+    if (ext) repaint(a.page);
   }
   $('undo').onclick = function () { applySnapshot(S.undo, S.redo); };
   $('redo').onclick = function () { applySnapshot(S.redo, S.undo); };
@@ -1843,6 +1845,11 @@
 
   /* 指1本を離したとき: 2回タップ → 拡大・元に戻す */
   var lastTap = null;
+  function tapZoom(x, y) {
+    var rc = flow.getBoundingClientRect();
+    S.anchor = { fx: (x - rc.left) / rc.width, fy: (y - rc.top) / rc.height, cx: x, cy: y };
+    setZoom(Math.abs(S.zoom - 1) < 0.01 ? 2 : 1);
+  }
   function fingerUp(p, e) {
     var dx = e.clientX - p.x0, dy = e.clientY - p.y0, dt = performance.now() - p.t0;
     if (dt < 300 && Math.hypot(dx, dy) < 12) {
@@ -1850,9 +1857,7 @@
       var now = performance.now();
       if (lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
         lastTap = null;
-        var rc = flow.getBoundingClientRect();
-        S.anchor = { fx: (e.clientX - rc.left) / rc.width, fy: (e.clientY - rc.top) / rc.height, cx: e.clientX, cy: e.clientY };
-        setZoom(Math.abs(S.zoom - 1) < 0.01 ? 2 : 1);
+        tapZoom(e.clientX, e.clientY);
         return;
       }
       var lt = lastTap = { t: now, x: e.clientX, y: e.clientY };
@@ -1929,12 +1934,12 @@
           hp.holdT = setTimeout(function () {
             hp.holdT = 0;
             if (pan !== hp || hp.axis || hp.turn || hp.pull || T || turning || drawing || Object.keys(touches).length !== 1) return;
-            var hh = hooks.hold(hp.x0, hp.y0);
+            var hh = hooks.hold(hp.x0, hp.y0, hp.id);
             if (!hh) return;
-            dbg('指#' + hp.id + ' 長押し → つかむ');
+            dbg('指#' + hp.id + ' 触れたまま止めた → つかむ');
             pan = null; delete touches[hp.id]; lastTap = null;
             drawing = { id: hp.id, h: hh, touch: true }; drawAt = performance.now();
-          }, 450);
+          }, 280);
         }
       }
       else if (n === 2) {
@@ -2150,7 +2155,7 @@
     drawInk: drawInk, drawList: drawList, renderPage: renderPage, renderThumb: renderThumb, repaint: repaint,
     goPage: goPage, updateUI: updateUI, pushUndo: pushUndo, commit: commit,
     scheduleSave: scheduleSave, flushSave: flushSave, exportData: exportData,
-    setTool: setTool, insertPage: insertPage, deletePage: deletePage, movePage: movePage, rotatePage: rotatePage, addPageAt: addPageAt, duplicatePage: duplicatePage, clearPageAt: clearPageAt, addImage: addImage,
+    tapZoom: tapZoom, setTool: setTool, insertPage: insertPage, deletePage: deletePage, movePage: movePage, rotatePage: rotatePage, addPageAt: addPageAt, duplicatePage: duplicatePage, clearPageAt: clearPageAt, addImage: addImage,
     setTwoUp: setTwoUp, twoUp: twoUp, setShift: setShift, setVert: setVert, setFling: setFling, flingLevel: function () { return flingLv; },
     setScrub: setScrub, scrubOn: function () { return scrubOn; },
     pageEntry: entry, paperLines: paperLines, liveCtx: lctx, liveCanvas: lc, wrap: wrap, stage: stage,

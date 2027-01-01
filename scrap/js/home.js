@@ -114,7 +114,7 @@
           await Store.putPage(pr);
         }
         if (!pr || !pr.data) continue;
-        var t = await smallJpeg(new Blob([pr.data], { type: 'image/jpeg' }), it.box, 240);
+        var t = await smallJpeg(new Blob([pr.data], { type: 'image/jpeg' }), it.box, 240, it.rot);
         await Store.patchBook(b.id, function (r) { return r.thumb ? null : { thumb: t }; });
         changed = true;
       } catch (e) { console.error(e); }
@@ -122,7 +122,7 @@
     if (changed) render().catch(function () {});
   }
   // 切り抜き（box）は、白い紙のその場所に置いて、紙ごと小さくする
-  function smallJpeg(blob, box, w) {
+  function smallJpeg(blob, box, w, rot) {
     return new Promise(function (res, rej) {
       var u = URL.createObjectURL(blob), im = new Image();
       im.onload = function () {
@@ -132,7 +132,7 @@
           var pw = im.naturalWidth / box.w, ph = im.naturalHeight / box.h, k = w / pw;
           c.width = w; c.height = Math.max(1, Math.round(ph * k));
           x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-          x.drawImage(im, box.x * c.width, box.y * c.height, box.w * c.width, box.h * c.height);
+          Source.drawPieces(x, [{ box: box, rot: rot }], [im], c.width, c.height);
         } else {
           c.width = w; c.height = Math.max(1, Math.round(w * im.naturalHeight / (im.naturalWidth || w)));
           x.drawImage(im, 0, 0, c.width, c.height);

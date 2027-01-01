@@ -294,16 +294,16 @@
   // 指で軽くたたいたとき: 付箋があれば開く。付箋の道具なら、そこに貼る
   App.hooks.tap = function (e) {
     if (!S.hasFile) return false;
-    var hit = App.pageAt(e.clientX, e.clientY);
-    if (!hit) return false;
+    var pg = App.pageAt(e.clientX, e.clientY);
+    if (!pg) return false;
     function rel(r) { return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
-    var pt = rel(hit.rect);
-    if (hit.n !== S.page) {
+    var pt = rel(pg.rect);
+    if (pg.n !== S.page) {
       // 見開きのもう片方など: 付箋に関係するときだけ、そのページを書ける紙にする
-      var l = S.notes[hit.n] || [];
-      var on = l.some(function (t) { return hit(t, pt, hit.rect.width, hit.rect.height); });
+      var l = S.notes[pg.n] || [];
+      var on = l.some(function (t) { return hit(t, pt, pg.rect.width, pg.rect.height); });
       if (!on && S.tool !== 'note') return false;
-      if (!App.focusPage(hit.n)) return false;
+      if (!App.focusPage(pg.n)) return false;
       pt = rel(App.wrap.getBoundingClientRect());
     }
     var t = at(pt);

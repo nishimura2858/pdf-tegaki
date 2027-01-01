@@ -14,10 +14,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="../dokusho/css/app.css?v=37">
-<link rel="stylesheet" href="css/scrap.css?v=9">
+<link rel="stylesheet" href="../dokusho/css/app.css?v=38">
+<link rel="stylesheet" href="css/scrap.css?v=10">
 <script>
-window.DK_APP = 'scrap'; window.DK_APP_VER = '9'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
+window.DK_APP = 'scrap'; window.DK_APP_VER = '10'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
 // 外観（明るい・暗い）は、読書ノートの設定があれば合わせる（同じ端末の保存場所を使うパソコンなど）。なければ端末に合わせる
 try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.theme === 'light' || hc.theme === 'dark') document.documentElement.setAttribute('data-theme', hc.theme); } catch (e) {}
 </script>
@@ -61,7 +61,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
     <span id="trayPage"></span><button id="traySrc" hidden></button>
     <span class="tgap"></span>
     <button id="trayScrap" class="k-book"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="6.8" r="2.6"/><circle cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.4L20.5 18M8.7 15.6L20.5 6"/></svg>スクラップに入れる</button>
-    <button id="trayPiece" class="k-scrap" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>切り抜きの大きさ</button>
+    <button id="trayPiece" class="k-scrap" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>切り抜きを動かす</button>
     <button id="trayBw" class="k-scrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" style="fill:currentColor;stroke:none"/></svg>白黒</button>
     <button id="trayExit"><svg viewBox="0 0 24 24"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg>全画面を終える</button>
   </div>
@@ -70,7 +70,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
 <!-- スクラップの「一部を切り抜く」の最中（js/scrap.js） -->
 <div id="cutBar" hidden><span id="cutText"></span><button id="cutCancel">やめる</button></div>
 <div id="cutBox" hidden></div>
-<div id="pieceBar" hidden><span>中で移動・角で大きさ（<b id="pieceSize"></b>）</span><button id="pieceReset">元の大きさ</button><button id="pieceDone" class="go">完了</button></div>
+<div id="pieceBar" hidden><b id="pieceSize"></b><button id="pieceTurn">90°回す</button><button id="pieceReset">元の大きさ・向き</button><button id="pieceDone" class="go">完了</button></div>
 
 <div id="main">
   <!-- ページ一覧と、付箋の一覧 -->
@@ -89,7 +89,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
       <canvas id="ink"></canvas>
       <canvas id="livec"></canvas>
       <div id="marks"></div>
-      <div id="pieceEd" hidden><div class="pe-box"><i class="pe-h" data-h="lt"></i><i class="pe-h" data-h="rt"></i><i class="pe-h" data-h="lb"></i><i class="pe-h" data-h="rb"></i></div></div>
+      <div id="pieceEd" hidden><div class="pe-box"><i class="pe-h" data-h="rot"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M17.5 2.8v4.6h-4.6"/></svg></i><i class="pe-h" data-h="lt"></i><i class="pe-h" data-h="rt"></i><i class="pe-h" data-h="lb"></i><i class="pe-h" data-h="rb"></i></div></div>
     </div>
     <div id="still" hidden></div><!-- 見開きのもう片方のページ（ペンが触れたら書ける紙と入れかわる） -->
     <div id="spine"></div>
@@ -132,7 +132,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
     <b>ページを入れる</b>：<b>読書ノート</b>で本を読んでいるときに、上のはさみのボタンで、いま開いているページ（または、ペンで囲んだ一部）を入れます。入れたページは、Googleドライブを通して、このアプリに届きます（読書ノートと同じGoogleアカウントでログインしてください。届かないときは「Driveから読み込む」を押します）。<br>
     <b>見る</b>：スクラップブックを押すと開きます。指で左右に払うとめくれます。2本指で拡大、2回たたくと拡大・元に戻す。右下に、そのページを入れた本とページが出ます。<br>
     <b>書く</b>：マーカーとペンは、Apple Pencilで書きます（指はめくる・動かすのに使います）。付箋も貼れます。<br>
-    <b>整える</b>：左上のページ一覧で、ページを長押しして動かすと並べ替え、「…」から削除・白黒にできます。切り抜きは、指で長押しするとつかんで動かせます。大きさは「その他」から変えられます。<br>
+    <b>整える</b>：左上のページ一覧で、ページを長押しして動かすと並べ替え、「…」から削除・白黒にできます。切り抜きは、指で軽くたたくと選べて、1本指で動かす、2本指（または角の丸）で大きさを変える、2本指をひねる（または上の丸）と回せます。上に書いたマーカーやペンも一緒に動きます。まわりをたたくと終わりです。<br>
     <b>PDFにして共有</b>：「その他」か、一覧の「…」から、書き込みと出典つきのPDFにできます。<br>
     書き込みと並べ替えは、このiPadと、Googleドライブの「書籍スキャンPDF」フォルダの中に自動で保存されます。</p></details>
 </div>
@@ -141,7 +141,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
 <div class="pop menu" id="moreMenu">
   <div class="mhead" id="bookTitle"></div>
   <button class="item k-scrap" id="shareBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M7 10.5H6A1.5 1.5 0 0 0 4.5 12v7.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg>PDFにして共有</button>
-  <button class="item k-scrap" id="pieceBtn" hidden>切り抜きを動かす・大きさを変える</button>
+  <button class="item k-scrap" id="pieceBtn" hidden>切り抜きを動かす・大きさ・回転</button>
   <button class="item k-scrap" id="bwBtn">このページを白黒に<small>書き込み・付箋の色はそのまま</small></button>
   <div class="mline"></div>
   <button class="item check" id="twoBtn" aria-pressed="true">横向きのとき見開きにする<small>オフにすると、横向きでも1ページずつ出します（このスクラップブックだけ）</small></button>
@@ -258,21 +258,21 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'scrap/';
 </script>
-<script src="../dokusho/js/store.js?v=37"></script>
-<script src="../dokusho/js/source.js?v=37"></script>
-<script src="../dokusho/js/app.js?v=37"></script>
-<script src="../dokusho/js/toolbar.js?v=37"></script>
-<script src="../dokusho/js/pages.js?v=37"></script>
+<script src="../dokusho/js/store.js?v=38"></script>
+<script src="../dokusho/js/source.js?v=38"></script>
+<script src="../dokusho/js/app.js?v=38"></script>
+<script src="../dokusho/js/toolbar.js?v=38"></script>
+<script src="../dokusho/js/pages.js?v=38"></script>
 <script src="../js/google-auth.js?v=101"></script>
-<script src="../dokusho/js/drive.js?v=37"></script>
-<script src="../dokusho/js/notes.js?v=37"></script>
-<script src="../dokusho/js/scrap.js?v=37"></script>
-<script src="../dokusho/js/sync.js?v=37"></script>
-<script src="js/viewer.js?v=9"></script>
-<script src="js/home.js?v=9"></script>
-<script src="../dokusho/js/quick.js?v=37"></script>
-<script src="../dokusho/js/palette.js?v=37"></script>
-<script src="../dokusho/js/slide.js?v=37"></script>
+<script src="../dokusho/js/drive.js?v=38"></script>
+<script src="../dokusho/js/notes.js?v=38"></script>
+<script src="../dokusho/js/scrap.js?v=38"></script>
+<script src="../dokusho/js/sync.js?v=38"></script>
+<script src="js/viewer.js?v=10"></script>
+<script src="js/home.js?v=10"></script>
+<script src="../dokusho/js/quick.js?v=38"></script>
+<script src="../dokusho/js/palette.js?v=38"></script>
+<script src="../dokusho/js/slide.js?v=38"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す
