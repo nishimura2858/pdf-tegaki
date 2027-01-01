@@ -162,7 +162,7 @@
      iPadでは googledrive:// と googlechromes:// のリンクで、そのアプリを起動できる。
      どちらもページの番号は受け取れないので、開くページは画面に大きく出しておく。
      Driveのファイル: 読書ノートの本は from.book の「d:<id>」、手書きノートのPDFは from.drive。
-     分からない・消えているときは、同じ名前のPDFを探す。1つに決まらなければ、Driveの検索の画面を開く */
+     分からない・消えているときは、名前か中身が同じPDFを探す（findSource）。1つに決まらなければ、Driveの検索の画面を開く */
   var IPAD = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   var od = null, odTok = 0;
   function odClose() { odTok++; if (od) od.classList.remove('open'); }
@@ -190,8 +190,35 @@
       : '<a class="btn' + on + '" href="' + esc(url) + '" target="_blank" rel="noopener">Googleドライブで開く</a>');
     od.classList.add('open');
   }
+  /* 元のPDFを、Driveで探す → { id, name } か { id: '', many: 同じ名前がいくつもある }
+     ファイルの名前を変えても id は変わらないが、id が分からない切り抜きや、同期（OneDriveなど）で
+     別のファイルに作り直されて id が変わることがある。そのときは中身の指紋で探すので、名前が変わっていても見つかる。
+     見つけた id と指紋は、この端末に覚えておく（localStorage「dk:src」）。次からは、中身が変わったあとでも開ける */
+  function srcMemo() { try { return JSON.parse(localStorage.getItem('dk:src')) || {}; } catch (e) { return {}; } }
+  async function findSource(f, token, slow) {
+    var key = f.book || '', known = srcMemo()[key] || {}, sha = (/^strokes:pdf:([0-9a-f]{64})$/.exec(key) || [])[1] || '';
+    var fp = { sha: sha, md5: [known.md5, f.md5].filter(Boolean) };
+    function got(x) {
+      if (sha || /^d:/.test(key)) { var m = srcMemo(); m[key] = { id: x.id, md5: x.md5Checksum || '' }; try { localStorage.setItem('dk:src', JSON.stringify(m)); } catch (e) {} }
+      return { id: x.id, name: x.name };
+    }
+    var ids = [f.drive, /^d:/.test(key) ? key.slice(2) : '', known.id].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    for (var i = 0; i < ids.length; i++) {
+      try {
+        var m = await DriveX.meta(ids[i], token, 'id,name,trashed,md5Checksum');
+        if (!m.trashed) return got(m);
+        if (m.md5Checksum) fp.md5.push(m.md5Checksum); // ゴミ箱の中なら、中身の指紋はまだ分かる
+      } catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (sha) fp.md5 = fp.md5.concat(await DriveX.bakedMd5(sha, token));
+    var same = function (x) { return DriveX.samePdf(x, fp); };
+    var l = await DriveX.findPdfs(f.name, token), hit = l.filter(same)[0];
+    if (!hit && (sha || fp.md5.length)) { slow(); hit = (await DriveX.findByPrint(fp, token))[0]; }
+    if (!hit && l.length === 1) hit = l[0];
+    return hit ? got(hit) : { id: '', many: l.length > 1 };
+  }
   async function askOriginal(f) {
-    var tok = ++odTok, id = f.drive || (/^d:/.test(f.book || '') ? f.book.slice(2) : '');
+    var tok = ++odTok, id = '', now = '';
     var view = function (x) { return 'https://drive.google.com/file/d/' + encodeURIComponent(x) + '/view'; };
     var PAGE = '1ページ目から開くので、' + f.page + 'ページまでめくってください。';
     odShow(f, '', 'Driveで探しています…');
@@ -199,23 +226,19 @@
     try {
       var token = await GAuth.ensure();
       if (token) {
-        if (id) {
-          try { if ((await DriveX.meta(id, token, 'id,trashed')).trashed) id = ''; }
-          catch (e) { if (e.status !== 404) throw e; id = ''; }
-        }
-        if (!id) {
-          var l = await DriveX.findPdfs(f.name, token);
-          asked = true;
-          if (l.length === 1) id = l[0].id;
-          else if (l.length) { url = 'https://drive.google.com/drive/search?q=' + encodeURIComponent(f.name); text = '同じ名前のPDFがいくつかあるので、Driveの検索の画面を開きます。' + PAGE; }
-        }
+        var r = await findSource(f, token, function () {
+          if (tok === odTok) odShow(f, '', '名前が変わっているかもしれないので、同じ中身のPDFを探しています…');
+        });
+        asked = true; id = r.id;
+        if (r.many) { url = 'https://drive.google.com/drive/search?q=' + encodeURIComponent(f.name); text = '同じ名前のPDFがいくつかあるので、Driveの検索の画面を開きます。' + PAGE; }
+        if (id && r.name && Library.bare(r.name).normalize() !== f.name.normalize()) now = 'いまの名前は「' + Library.bare(r.name) + '」です。';
       }
     } catch (e) { console.error(e); if (e.status === 401) GAuth.invalidate(); }
     if (tok !== odTok) return; // 待っている間に閉じた
-    if (id) url = view(id);
-    else if (!url) text = asked ? '元のPDFが、Googleドライブに見つかりませんでした（Driveに置いていないか、名前を変えたか、消した可能性があります）。'
+    if (id) { url = view(id); text = now + text; }
+    else if (!url) text = asked ? '元のPDFが、Googleドライブに見つかりませんでした（Driveに置いていないか、消したか、中身も名前も変わった可能性があります）。'
       : 'Googleドライブを調べられませんでした。通信とログインを確かめて、もう一度お試しください。';
-    if (id && window.SrcView) text = '「ここで見る」は、このアプリの中で' + f.page + 'ページから開きます。ほかのアプリでは、1ページ目から開きます。';
+    if (id && window.SrcView) text = now + '「ここで見る」は、このアプリの中で' + f.page + 'ページから開きます。ほかのアプリでは、1ページ目から開きます。';
     odShow(f, url, text, id);
   }
   App.on('close', odClose);
@@ -311,7 +334,7 @@
       var ann = (await Store.getAnn(sid)) || { version: 1, pages: {} };
       if (!ann.pages) ann.pages = {};
       var base = (rec.items || []).length, fresh = [], thumb = rec.thumb || '', dn = 0;
-      var from = { book: S.key, name: Library.bare(S.name) };
+      var from = { book: S.key, name: Library.bare(S.name) }, bk = await Store.getBook(S.key), md5 = (bk && bk.md5) || '';
       App.setStatus(cut ? '切り抜いています…' : 'スクラップブックに入れています…');
       for (var i = 0; i < pages.length; i++) {
         var n = pages[i], cap = await App.capturePage(n, cut ? Math.min(3600, PX / Math.max(cut.w, cut.h)) : PX);
@@ -324,6 +347,7 @@
         await Store.putPage({ id: pid, scrap: sid, data: buf, w: pw, h: ph, at: now });
         var item = { id: pid, w: Math.round(pw * 100) / 100, h: Math.round(ph * 100) / 100,
           from: { book: from.book, name: from.name, page: n }, at: now };
+        if (md5) item.from.md5 = md5; // 名前や置き場所が変わっても、元のPDFを中身で探せるように
         var box = null;
         if (cut) {
           item.cut = { x: r4(cut.x), y: r4(cut.y), w: r4(cut.w), h: r4(cut.h) };

@@ -48,8 +48,22 @@
   // 名前が同じPDF（書き込む前の控え tegakiOrig は除く）。name は .pdf なし
   function findPdfs(name, token) {
     var n = q(name);
-    return listAll("(name='" + n + ".pdf' or name='" + n + "') and mimeType='" + PDF + "' and trashed=false", 'id,name,appProperties,modifiedTime', token, 'modifiedTime desc')
-      .then(function (l) { return l.filter(function (f) { return !(f.appProperties && f.appProperties.tegakiOrig); }); });
+    return listAll("(name='" + n + ".pdf' or name='" + n + "') and mimeType='" + PDF + "' and trashed=false", PRINT, token, 'modifiedTime desc').then(noOrig);
+  }
+  /* 中身が同じPDF（名前が変わっていても見つかる）。新しいものから
+     fp: { sha: 元のPDFの識別子（SHA-256。手書きノートの保存のキーと同じもの）, md5: [中身の指紋] } */
+  var PRINT = 'id,name,appProperties,modifiedTime,md5Checksum,sha256Checksum';
+  function noOrig(l) { return l.filter(function (f) { return !(f.appProperties && f.appProperties.tegakiOrig); }); }
+  function samePdf(f, fp) { return !!(fp.sha && f.sha256Checksum === fp.sha) || !!(f.md5Checksum && fp.md5.indexOf(f.md5Checksum) >= 0); }
+  // Driveは中身の指紋では検索できないので、PDFの一覧を取って、こちらで比べる
+  function findByPrint(fp, token) {
+    return listAll("mimeType='" + PDF + "' and trashed=false", PRINT, token, 'modifiedTime desc')
+      .then(function (l) { return noOrig(l).filter(function (f) { return samePdf(f, fp); }); });
+  }
+  // 手書きノートが書き込みを反映したPDFの、いまの指紋（控え tegakiOrig が覚えている）。なければ空
+  function bakedMd5(sha, token) {
+    return listAll(byProp('tegakiOrig', sha), 'id,appProperties', token)
+      .then(function (l) { return l.map(function (f) { return f.appProperties && f.appProperties.lastMd5; }).filter(Boolean); });
   }
   function createFolder(name, parent, props, token) {
     var body = { name: name, mimeType: FOLDER, appProperties: props };
@@ -209,7 +223,7 @@
   }
 
   window.DriveX = {
-    folders: folders, findPdfs: findPdfs, listBooks: listBooks, meta: meta, download: download, getBytes: getBytes, getJson: getJson,
+    folders: folders, findPdfs: findPdfs, findByPrint: findByPrint, samePdf: samePdf, bakedMd5: bakedMd5, listBooks: listBooks, meta: meta, download: download, getBytes: getBytes, getJson: getJson,
     findAnn: findAnn, createAnn: createAnn, updateAnn: updateAnn,
     listScraps: listScraps, scrapFolder: scrapFolder, findScrapFolder: findScrapFolder, findManifest: findManifest, createManifest: createManifest,
     updateFile: updateFile, uploadPage: uploadPage, rename: rename, trash: trash,
