@@ -20,6 +20,7 @@
   function label(t) { var b = document.querySelector('.topbar [data-tool="' + t + '"]'); return b ? b.getAttribute('aria-label') : t; }
 
   /* ---------- 道具の帯 ---------- */
+  if (document.querySelector('.topbar [data-tool="touch"]')) TOOLS.unshift('touch'); // スクラップブックのアプリだけ
   TOOLS.forEach(function (t) {
     var b = document.createElement('button');
     b.dataset.tool = t; b.setAttribute('aria-label', label(t)); b.innerHTML = icon(t);

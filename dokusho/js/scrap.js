@@ -541,7 +541,7 @@
   App.on('page', markBw); App.on('open', markBw);
 
   /* ---------- 切り抜きを動かす・大きさを変える・回す（スクラップブックの中で） ----------
-     指で軽くたたくと選べて、そのまま 1本指で移動・2本指（または角）で大きさ・2本指のひねり（または上の丸）で向き。
+     「タッチ」の道具で触れると選べて、そのまま 1本指で移動・2本指（または角）で大きさ・2本指のひねり（または上の丸）で向き。
      まわりをたたくと終わり。指を離すたびに保存し、「元に戻す」で1回ずつ戻せる。
      切り抜きの上の書き込み・付箋も一緒に動く（選んだときに、切り抜きの上にあったもの）。
      記録は box（紙に対する割合。回す前の四角）と rot（まん中を軸に、右回りの度。0 のときは持たない）。
@@ -619,9 +619,9 @@
     return best;
   }
 
-  async function editPiece(n, p) { // p: どの切り抜きか（省くと、いちばん上）
+  async function editPiece(n, p, held) { // p: どの切り抜きか（省くと、いちばん上）。held: 触れた指でそのままつかむ
     if (pe) donePiece();
-    if (App.busy()) return; // 待つ前に見る（触れたまま待って始めたときは、このあと「指を使っている最中」になる）
+    if (!held && App.busy()) return;
     await leaveP;
     if (pe || ca || !isPiece(n)) return;
     if (!App.focusPage(n)) { // 見えていないページ: そのページへ行ってから
@@ -749,8 +749,14 @@
   }
 
   /* 指の動き。pd: つかんでいる最中 { id, h（どこをつかんだか。'' は中）, a（1本目の始めの位置）, a1（今）, id2, c, c1（2本目）, r（紙の四角）, b, rot（始めの様子） } */
-  function grabAt(id, h, x, y) {
-    pd = { id: id, h: h, a: [x, y], a1: [x, y], id2: null, r: App.wrap.getBoundingClientRect(), b: clone(pe.b), rot: pe.r, t0: performance.now(), moved: false };
+  var HOLD = 500;
+  function grabAt(id, h, x, y, t0) {
+    pd = { id: id, h: h, a: [x, y], a1: [x, y], id2: null, r: App.wrap.getBoundingClientRect(), b: clone(pe.b), rot: pe.r, t0: t0 || performance.now(), moved: false };
+    var g = pd;
+    if (!h) g.holdT = setTimeout(function () { // 動かさずに長押し: 元の資料を開くボタン
+      if (pd !== g || g.moved || g.id2 !== null) return;
+      donePiece(); holdAsk(x, y);
+    }, Math.max(0, HOLD - (performance.now() - g.t0)));
   }
   peEl.addEventListener('pointerdown', function (e) {
     if (!pe || pd) return;
@@ -828,9 +834,9 @@
     peEl.classList.remove('held'); peBar.hidden = false;
     if (off) { pe.b = clone(pe.sb); pe.r = pe.sr; drawPiece(); return; } // OSに取り消された: 元の場所へ
     keepPiece();
-    if (g.moved || g.h || g.hold || performance.now() - g.t0 > 300) return;
+    if (g.moved || g.h || g.fresh || performance.now() - g.t0 > 300) return;
     // 選んである切り抜きを、もう一度たたいた: 選ぶのをやめる（すぐ2回なら拡大、全画面なら道具の帯も出す）
-    var twice = performance.now() - pickedAt < 380;
+    var twice = performance.now() - pickedAt < 450;
     donePiece();
     if (twice) App.tapZoom(e.clientX, e.clientY);
     else if (document.body.classList.contains('focus') && App.hooks.singleTap) { leftAt = -1e9; App.hooks.singleTap(e.clientX, e.clientY); }
@@ -853,37 +859,69 @@
     pe.b = fitBox({ x: b.x + b.w * (1 - k) / 2, y: b.y + b.h * (1 - k) / 2, w: b.w * k, h: b.h * k }, rot, pe.it);
     keepPiece();
   });
-  // 軽くたたくと選べる（付箋を開く・貼るほうが先）
-  var noteTap = App.hooks.tap;
-  function pieceAt(x, y) {
+  function pieceAt(x, y, any) { // any: 動かせない絵（ページ全体を写したもの）も
     if (!S.hasFile || S.kind !== 'scrap') return null;
     var at = App.pageAt(x, y); if (!at) return null;
-    var q = topPiece(at.n, (x - at.rect.left) / at.rect.width, (y - at.rect.top) / at.rect.height);
+    var q = topPiece(at.n, (x - at.rect.left) / at.rect.width, (y - at.rect.top) / at.rect.height), it = any && !q && itemAt(at.n);
+    if (it && !it.gone && !it.box) q = it;
     return q ? { n: at.n, q: q } : null;
   }
-  App.hooks.tap = function (e) {
-    if (noteTap && noteTap(e)) return true;
-    var o = !ca && !App.busy() && pieceAt(e.clientX, e.clientY);
-    if (!o) return false;
-    pickedAt = performance.now();
-    editPiece(o.n, o.q).then(function () { if (pe && pe.p === o.q) App.setStatus('指で動かせます。2本指で、大きさと向きも変えられます。まわりをたたくと終わりです'); });
-    return true;
-  };
-  // 触れたまま少し待つと、選んでからたたき直さなくても、そのままつかんで動かせる
-  App.hooks.hold = function (cx, cy, id) {
-    if (pe || ca || App.busy()) return null;
-    var o = pieceAt(cx, cy); if (!o) return null;
-    var last = null, end = false;
-    editPiece(o.n, o.q).then(function () {
-      if (!pe || pe.p !== o.q || end) return;
-      grabAt(id, '', cx, cy); pd.hold = true;
-      peEl.classList.add('held'); peBar.hidden = true;
+  /* 「タッチ」の道具（スクラップブックのアプリだけ）: 切り抜きに触れると選べて、そのまま動かせる。
+     ほかの道具のときは、切り抜きに触れても何も起きない（書くこと・めくることに集中できるように） */
+  function touchGrab(e) {
+    if (S.tool !== 'touch' || pe || ca) return null;
+    var o = pieceAt(e.clientX, e.clientY); if (!o) return null;
+    var id = e.pointerId, x = e.clientX, y = e.clientY, t0 = performance.now(), last = null, two = null, end = false;
+    pickedAt = t0;
+    editPiece(o.n, o.q, true).then(function () {
+      if (!pe || pe.p !== o.q || end || pd) return;
+      grabAt(id, '', x, y, t0); pd.fresh = true;
+      if (two) { pd.moved = true; pd.id2 = two.id; pd.c = two.a; pd.c1 = two.b; }
       if (last) { pd.a1 = last; gesture(); }
     });
     return { // つかんだあとは、上の pdMove・pdEnd が受け取る
-      move: function (pt, e) { last = [e.clientX, e.clientY]; },
-      up: function () { end = true; }
+      move: function (pt, ev) { last = [ev.clientX, ev.clientY]; },
+      up: function () { end = true; },
+      second: function (ev) { two = { id: ev.pointerId, a: [ev.clientX, ev.clientY], b: [ev.clientX, ev.clientY] }; return true; },
+      move2: function (ev) { two.b = [ev.clientX, ev.clientY]; }, up2: function () { two = null; }
     };
+  }
+  App.hooks.grab = touchGrab;
+  var penG = null;
+  App.tools.touch = { // ペンでも同じ
+    down: function (pt, e) { penG = touchGrab(e); },
+    move: function (pt, e) { if (penG) penG.move(pt, e); },
+    up: function () { if (penG) penG.up(); penG = null; }
+  };
+  App.on('tool', function (t) {
+    if (t !== 'touch') { donePiece(); return; }
+    App.setStatus('タッチ: 切り抜きに触れると、動かせます。2本指で大きさと向き、長押しで元の資料');
+  });
+  function editFromMenu(n) { App.toolbar.setTool('touch'); return editPiece(n); }
+
+  /* 長押し: どの道具のときでも、その切り抜きの元の資料を開くボタンを、指の近くに出す */
+  var hpop = document.createElement('div'), hAnchor = document.createElement('i'), hFrom = null;
+  hpop.className = 'pop menu'; hpop.id = 'holdMenu';
+  hAnchor.style.cssText = 'position:fixed;width:1px;height:1px;pointer-events:none';
+  document.body.appendChild(hpop); document.body.appendChild(hAnchor);
+  function holdAsk(x, y) {
+    var o = pieceAt(x, y, true), f = o && o.q.from; if (!f) return false;
+    hFrom = f;
+    hpop.innerHTML = '<button class="item">元の資料を開く…<small>「' + esc(f.name) + '」' + esc(f.page) + 'ページ</small></button>';
+    hAnchor.style.left = x + 'px'; hAnchor.style.top = (y + 16) + 'px';
+    App.toolbar.closePops();
+    App.toolbar.showPop(hpop, hAnchor);
+    var h = hpop.offsetHeight; // 指に隠れないように、入るなら上に出す
+    if (!hpop.classList.contains('side') && y - 30 - h > 8) { hpop.classList.add('up'); hpop.style.top = (y - 30 - h) + 'px'; }
+    return true;
+  }
+  hpop.addEventListener('click', function (e) {
+    if (!e.target.closest('.item') || !hFrom) return;
+    App.toolbar.closePops(); openFrom(hFrom);
+  });
+  App.hooks.hold = function (cx, cy) {
+    if (pe || ca || App.busy() || !holdAsk(cx, cy)) return null;
+    return { move: function () {}, up: function () {} }; // 指を離しても、ボタンは残す
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) donePiece(); });
 
@@ -1161,7 +1199,7 @@
     var n = shownPiece();
     $('pieceBtn').hidden = !n; $('trayPiece').hidden = !n;
   }
-  $('pieceBtn').addEventListener('click', function () { var n = shownPiece(); App.toolbar.closePops(); if (n) editPiece(n); });
+  $('pieceBtn').addEventListener('click', function () { var n = shownPiece(); App.toolbar.closePops(); if (n) editFromMenu(n); });
   $('moreBtn').addEventListener('click', markPiece);
   App.on('page', markPiece); App.on('open', markPiece); App.on('layout', markPiece);
 
@@ -1326,6 +1364,6 @@
     create: create, rename: rename, remove: remove, open: open, add: add, pick: pick, share: share, buildPdf: buildPdf,
     sourceOf: sourceOf, sourcesOf: sourcesOf, sourceText: sourceText, openSource: openSource, moving: function () { return !!(ca || pe); }, view: view, normalize: normalize, list: list,
     isBw: isBw, setBw: setBw, bwPick: bwPick, cancelCut: endCut,
-    isPiece: isPiece, editPiece: editPiece, justLeft: function () { return performance.now() - leftAt < 900; }, editShown: function () { var n = shownPiece(); if (n) editPiece(n); }, donePiece: donePiece
+    isPiece: isPiece, editPiece: editFromMenu, justLeft: function () { return performance.now() - leftAt < 900; }, editShown: function () { var n = shownPiece(); if (n) editFromMenu(n); }, donePiece: donePiece
   };
 })();

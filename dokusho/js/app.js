@@ -1919,6 +1919,14 @@
           return;
         }
       }
+      // スクラップブックの「タッチ」の道具: 切り抜きをつかむ（scrap.js）
+      var hg = hooks.grab && !T && !turning && !Object.keys(touches).length ? hooks.grab(e) : null;
+      if (hg) {
+        S.rc = ink.getBoundingClientRect(); lastTap = null;
+        drawing = { id: e.pointerId, h: hg, touch: true }; drawAt = performance.now(); drawLast = e;
+        try { ink.setPointerCapture(e.pointerId); } catch (er) {}
+        return;
+      }
       touches[e.pointerId] = { x: e.clientX, y: e.clientY };
       try { ink.setPointerCapture(e.pointerId); } catch (er) {}
       var n = Object.keys(touches).length;
@@ -1936,10 +1944,10 @@
             if (pan !== hp || hp.axis || hp.turn || hp.pull || T || turning || drawing || Object.keys(touches).length !== 1) return;
             var hh = hooks.hold(hp.x0, hp.y0, hp.id);
             if (!hh) return;
-            dbg('指#' + hp.id + ' 触れたまま止めた → つかむ');
+            dbg('指#' + hp.id + ' 長押し');
             pan = null; delete touches[hp.id]; lastTap = null;
             drawing = { id: hp.id, h: hh, touch: true }; drawAt = performance.now();
-          }, 280);
+          }, 500);
         }
       }
       else if (n === 2) {

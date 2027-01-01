@@ -1,5 +1,5 @@
 /* 道具のボタン（上のバー）、設定のパレット、ポップアップ
-   - 道具は、マーカー・ペン・消しゴム・付箋の4つ
+   - 道具は、マーカー・ペン・消しゴム・付箋の4つ（スクラップブックのアプリには「タッチ」もある。scrap.js）
    - マーカーとペンは、それぞれ「よく使う4色」と太さを覚える（この端末に保存）
    - 色・太さ・消しゴムの大きさ・付箋の色は、動かせるパレットで選ぶ
    - 選んでいる色をもう一度タップすると、その枠の色を選び直せる */
@@ -27,7 +27,7 @@
       } else cfg[k] = saved[k];
     });
   } catch (e) {}
-  if (!/^(pen|highlighter|eraser)$/.test(cfg.tool)) cfg.tool = 'highlighter'; // 付箋は貼ったら元の道具に戻るので、開いたときは選ばない
+  if (!/^(pen|highlighter|eraser)$/.test(cfg.tool) && !(cfg.tool === 'touch' && document.querySelector('.topbar [data-tool="touch"]'))) cfg.tool = 'highlighter'; // 付箋は貼ったら元の道具に戻るので、開いたときは選ばない
   if (!PENS[cfg.lastPen]) cfg.lastPen = 'highlighter';
   if (NOTE_COLORS.indexOf(cfg.note) < 0) cfg.note = NOTE_COLORS[0];
 

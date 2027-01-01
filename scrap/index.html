@@ -14,10 +14,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="../dokusho/css/app.css?v=38">
-<link rel="stylesheet" href="css/scrap.css?v=10">
+<link rel="stylesheet" href="../dokusho/css/app.css?v=39">
+<link rel="stylesheet" href="css/scrap.css?v=11">
 <script>
-window.DK_APP = 'scrap'; window.DK_APP_VER = '10'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
+window.DK_APP = 'scrap'; window.DK_APP_VER = '11'; // 読書ノートの部品に、スクラップブックのアプリで動いていることを伝える
 // 外観（明るい・暗い）は、読書ノートの設定があれば合わせる（同じ端末の保存場所を使うパソコンなど）。なければ端末に合わせる
 try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.theme === 'light' || hc.theme === 'dark') document.documentElement.setAttribute('data-theme', hc.theme); } catch (e) {}
 </script>
@@ -33,6 +33,7 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
     </div>
     <div class="center">
       <div class="center tools">
+        <button class="btn icon" data-tool="touch" title="タッチ（切り抜きを動かす・大きさ・回転）" aria-label="タッチ（切り抜きを動かす）"><svg viewBox="0 0 24 24"><path d="M18 11v-1a2 2 0 0 0-4 0"/><path d="M14 10V9a2 2 0 0 0-4 0v1"/><path d="M10 9.5V4a2 2 0 0 0-4 0v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>
         <button class="btn icon" data-tool="highlighter" title="マーカー（まっすぐ引ける）" aria-label="マーカー"><svg viewBox="0 0 24 24"><path d="M9 14.5l7.5-10 3 2.5-7.5 10z"/><path d="M9 14.5l-1 3 3 .5 1-1.5"/><path class="tip" d="M3.5 21h12" stroke-width="3"/></svg></button>
         <button class="btn icon" data-tool="pen" title="ペン" aria-label="ペン"><svg viewBox="0 0 24 24"><path d="M5.5 18.5l1.3-4.2L16 5.1a1.7 1.7 0 0 1 2.4 0l.5.5a1.7 1.7 0 0 1 0 2.4l-9.2 9.2z"/><path d="M14.5 6.6l2.9 2.9"/><path class="tip" d="M3.5 21h6"/></svg></button>
         <button class="btn icon" data-tool="eraser" title="消しゴム" aria-label="消しゴム"><svg viewBox="0 0 24 24"><path d="M7.5 19.5L3.8 15.8a1.8 1.8 0 0 1 0-2.6L13 4a1.8 1.8 0 0 1 2.6 0l4.4 4.4a1.8 1.8 0 0 1 0 2.6l-8.5 8.5z"/><path d="M8.5 8.5l7 7"/><path d="M11.5 19.5H20"/></svg></button>
@@ -132,7 +133,8 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
     <b>ページを入れる</b>：<b>読書ノート</b>で本を読んでいるときに、上のはさみのボタンで、いま開いているページ（または、ペンで囲んだ一部）を入れます。入れたページは、Googleドライブを通して、このアプリに届きます（読書ノートと同じGoogleアカウントでログインしてください。届かないときは「Driveから読み込む」を押します）。<br>
     <b>見る</b>：スクラップブックを押すと開きます。指で左右に払うとめくれます。2本指で拡大、2回たたくと拡大・元に戻す。右下に、そのページを入れた本とページが出ます。<br>
     <b>書く</b>：マーカーとペンは、Apple Pencilで書きます（指はめくる・動かすのに使います）。付箋も貼れます。<br>
-    <b>整える</b>：左上のページ一覧で、ページを長押しして動かすと並べ替え、「…」から削除・白黒にできます。切り抜きは、指で軽くたたくと選べて、1本指で動かす、2本指（または角の丸）で大きさを変える、2本指をひねる（または上の丸）と回せます。上に書いたマーカーやペンも一緒に動きます。まわりをたたくと終わりです。<br>
+    <b>整える</b>：左上のページ一覧で、ページを長押しして動かすと並べ替え、「…」から削除・白黒にできます。切り抜きは、上の<b>タッチ</b>（手のマーク）を選んでから触れると、1本指で動かす、2本指（または角の丸）で大きさを変える、2本指をひねる（または上の丸）と回せます。上に書いたマーカーやペンも一緒に動きます。まわりをたたくと終わりです。ほかの道具のときは、触れても動きません。<br>
+    <b>元の資料を開く</b>：どの道具のときでも、切り抜きを指で長押しすると、元の資料を開くボタンが出ます。<br>
     <b>PDFにして共有</b>：「その他」か、一覧の「…」から、書き込みと出典つきのPDFにできます。<br>
     書き込みと並べ替えは、このiPadと、Googleドライブの「書籍スキャンPDF」フォルダの中に自動で保存されます。</p></details>
 </div>
@@ -258,21 +260,21 @@ try { var hc = JSON.parse(localStorage.getItem('dk:homecfg') || '{}'); if (hc.th
 window.APP_CONFIG.REDIRECT_URI = new URL('../', location.href).href;
 window.APP_CONFIG.RETURN_TO = 'scrap/';
 </script>
-<script src="../dokusho/js/store.js?v=38"></script>
-<script src="../dokusho/js/source.js?v=38"></script>
-<script src="../dokusho/js/app.js?v=38"></script>
-<script src="../dokusho/js/toolbar.js?v=38"></script>
-<script src="../dokusho/js/pages.js?v=38"></script>
+<script src="../dokusho/js/store.js?v=39"></script>
+<script src="../dokusho/js/source.js?v=39"></script>
+<script src="../dokusho/js/app.js?v=39"></script>
+<script src="../dokusho/js/toolbar.js?v=39"></script>
+<script src="../dokusho/js/pages.js?v=39"></script>
 <script src="../js/google-auth.js?v=101"></script>
-<script src="../dokusho/js/drive.js?v=38"></script>
-<script src="../dokusho/js/notes.js?v=38"></script>
-<script src="../dokusho/js/scrap.js?v=38"></script>
-<script src="../dokusho/js/sync.js?v=38"></script>
-<script src="js/viewer.js?v=10"></script>
-<script src="js/home.js?v=10"></script>
-<script src="../dokusho/js/quick.js?v=38"></script>
-<script src="../dokusho/js/palette.js?v=38"></script>
-<script src="../dokusho/js/slide.js?v=38"></script>
+<script src="../dokusho/js/drive.js?v=39"></script>
+<script src="../dokusho/js/notes.js?v=39"></script>
+<script src="../dokusho/js/scrap.js?v=39"></script>
+<script src="../dokusho/js/sync.js?v=39"></script>
+<script src="js/viewer.js?v=11"></script>
+<script src="js/home.js?v=11"></script>
+<script src="../dokusho/js/quick.js?v=39"></script>
+<script src="../dokusho/js/palette.js?v=39"></script>
+<script src="../dokusho/js/slide.js?v=39"></script>
 <script>
 // 電波がなくても開けるように、アプリの部品をこの端末に取っておく（sw.js）
 // 新しい版が届いたら: 開いていなければすぐ、開いていれば、ほかのアプリから戻ってきたときに読み直す

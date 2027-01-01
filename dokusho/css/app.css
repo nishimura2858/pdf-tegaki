@@ -1090,7 +1090,7 @@ body.cutting #ink, body.cutting #still, body.cutting #stillUp { cursor: crosshai
   position: fixed; left: 0; top: 0; z-index: 34; pointer-events: none; opacity: .94; will-change: transform;
   filter: drop-shadow(0 10px 16px rgba(0,0,0,.34));
 }
-#srcMenu { z-index: 31; }
+#srcMenu, #holdMenu { z-index: 31; }
 #pieceBar, #emptyBar {
   position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 33;
   display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); box-sizing: border-box;
